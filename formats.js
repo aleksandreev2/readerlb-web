@@ -37,6 +37,9 @@ async function exportBook(book,format,progress=()=>{},signal) {
   // EPUB keeps the mimetype first and uncompressed, with relative links in every document.
   function epub() {
     const zip=new StoredZip(),items=[],spine=[],toc=[];
+    const firstVolume=volumeOf(chapters[0]);
+    const multi=chapters.some(c=>volumeOf(c)!==firstVolume);
+    let section=toc;
     let images=0;
     function add(path,contents) {
       const data=typeof contents==="string"?bytes(contents):contents;
@@ -45,29 +48,49 @@ async function exportBook(book,format,progress=()=>{},signal) {
       zip.add(path,new Blob([data]),crc32(data));
     }
     function item(key,path,type,contents,props="") {
-      add("EPUB/"+path,contents);
+      add("OEBPS/"+path,contents);
       items.push('<item id="'+key+'" href="'+path+'" media-type="'+type+'"'+
         (props?' properties="'+props+'"':"")+'/>');
     }
     function image(img,isCover=false) {
       if(imageRefs.has(img?.data)) return imageRefs.get(img.data);
       const {type,ext}=imageType(img);
-      const key=isCover?"art":"img"+(++images), path="images/"+key+"."+ext;
+      const key=isCover?"cover":"img"+(++images), path="Images/"+key+"."+ext;
       item(key,path,type,img.data,isCover?"cover-image":"");
       imageRefs.set(img.data,path);
       return path;
     }
-    function page(label,body) {
+    function page(label,body,base="../") {
       return xmlStart+'<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" '+
         'xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ru" lang="ru"><head><title>'+
-        escape(label)+'</title><link href="book.css" rel="stylesheet" type="text/css"/></head><body>'+
+        escape(label)+'</title><link href="'+base+'Styles/style.css" rel="stylesheet" type="text/css"/></head><body>'+
         body+"</body></html>";
+    }
+    // Use the same tree for EPUB 3, legacy readers and the in-book volume pages.
+    // Each parent links to its own page, so it cannot mask the first chapter.
+    function links(entries,base="") {
+      return "<ol>"+entries.map(e=>'<li><a href="'+base+e.path+'">'+escape(e.label)+"</a>"+
+        (e.children?links(e.children,base):"")+"</li>").join("")+"</ol>";
+    }
+    function ncx() {
+      let order=0;
+      function points(entries) {
+        return entries.map(e=>{
+          const start='<navPoint id="'+e.key+'" playOrder="'+(++order)+'"><navLabel><text>'+
+            escape(e.label)+'</text></navLabel><content src="'+e.path+'"/>';
+          return start+(e.children?points(e.children):"")+"</navPoint>";
+        }).join("");
+      }
+      return xmlStart+'<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="ru">'+
+        '<head><meta name="dtb:uid" content="'+id+'"/><meta name="dtb:depth" content="'+(multi?2:1)+'"/>'+
+        '<meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head>'+
+        '<docTitle><text>'+escape(title)+'</text></docTitle><navMap>'+points(toc)+'</navMap></ncx>';
     }
     function block(b) {
       const t=escape(b.text);
       switch(b.type) {
         case "rule":return "<hr/>";
-        case "image":return '<figure><img src="'+image(b.image)+'" alt="'+t+'"/></figure>';
+        case "image":return '<figure><img src="../'+image(b.image)+'" alt="'+t+'"/></figure>';
         case "quote":return "<blockquote><p>"+t+"</p></blockquote>";
         case "heading":return "<h2>"+t+"</h2>";
         default:return (b.center?'<p class="center">':"<p>")+t+"</p>";
@@ -75,41 +98,52 @@ async function exportBook(book,format,progress=()=>{},signal) {
     }
     add("mimetype","application/epub+zip");
     add("META-INF/container.xml",xmlStart+'<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'+
-      '<rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
-    item("style","book.css","text/css",
+      '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+    item("css","Styles/style.css","text/css",
       "body{font-family:serif;line-height:1.5}h1,h2{line-height:1.25;break-after:avoid}h1{font-size:1.6em;margin:1.5em 0}"+
       "h2{font-size:1.25em;margin:1.5em 0 .8em}p{margin:.3em 0;orphans:2;widows:2}p+p{text-indent:1.35em}"+
       "p.center,figure{text-align:center;text-indent:0}figure{margin:1em 0}img{max-width:100%;height:auto}"+
       "blockquote{margin:1em 1.5em;font-style:italic}hr{margin:1.5em auto;width:25%;border:none;border-top:1px solid}"+
-      "nav ol{list-style-type:none;padding-left:1em}nav li{margin:.55em 0}nav a{color:inherit}");
+      "ol{list-style-type:none;padding-left:1em}li{margin:.55em 0}a{color:inherit}"+
+      ".volume ol{padding-left:0}.volume h1{margin-top:2em}");
     const html="application/xhtml+xml";
     if(cover) {
       const path=image(cover,true);
-      item("cover","cover.xhtml",html,page(title,'<figure epub:type="cover"><img src="'+path+'" alt="'+escape(title)+'"/></figure>'));
-      spine.push('<itemref idref="cover"/>');
+      item("coverpage","Text/cover.xhtml",html,page(title,'<figure epub:type="cover"><img src="../'+path+'" alt="'+escape(title)+'"/></figure>'));
+      spine.push('<itemref idref="coverpage"/>');
     }
     return {
       chapter(index,label,volume,startsVolume,blocks) {
-        const key="ch"+index,path=key+".xhtml";
-        if(startsVolume){
-          if(toc.length) toc.push("</ol></li>");
-          toc.push("<li><span>"+escape(volume)+"</span><ol>");
+        const key="chapter-"+index,path="Text/"+key+".xhtml";
+        if(multi && startsVolume){
+          const part="part"+(toc.length+1);
+          section=[];
+          toc.push({key:part,path:"Text/"+part+"/titlepage.xhtml",label:volume,children:section});
+          spine.push('<itemref idref="'+part+'"/>');
         }
-        toc.push('<li><a href="'+path+'">'+escape(label)+"</a></li>");
-        const heading=(startsVolume?'<p class="kicker">'+escape(volume)+"</p>":"")+"<h1>"+escape(label)+"</h1>";
-        item(key,path,html,page(label,heading+blocks.map(block).join("")));
+        section.push({key,path,label});
+        const kicker=!multi && startsVolume?'<p class="kicker">'+escape(volume)+"</p>":"";
+        const body='<section epub:type="chapter">'+kicker+"<h1>"+escape(label)+"</h1>"+
+          blocks.map(block).join("")+"</section>";
+        item(key,path,html,page(group?volume+". "+label:label,body));
         spine.push('<itemref idref="'+key+'"/>');
       },
       finish() {
-        if(group) toc.push("</ol></li>");
-        item("toc","nav.xhtml",html,page("Оглавление",'<nav epub:type="toc" id="toc"><h1>Оглавление</h1><ol>'+
-          toc.join("")+"</ol></nav>"),"nav");
-        add("EPUB/package.opf",xmlStart+'<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">'+
+        if(multi) for(const part of toc) {
+          const body='<section class="volume" epub:type="part"><h1>'+escape(part.label)+"</h1>"+
+            links(part.children,"../../")+"</section>";
+          item(part.key,part.path,html,page(part.label,body,"../../"));
+        }
+        item("nav","nav.xhtml",html,page("Оглавление",'<nav epub:type="toc" id="toc"><h1>Оглавление</h1>'+
+          links(toc)+"</nav>",""),"nav");
+        item("ncx","toc.ncx","application/x-dtbncx+xml",ncx());
+        add("OEBPS/content.opf",xmlStart+'<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="ru">'+
           '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">'+id+"</dc:identifier>"+
           "<dc:title>"+escape(title)+"</dc:title><dc:language>ru</dc:language>"+
           (author?"<dc:creator>"+escape(author)+"</dc:creator>":"")+
+          (cover?'<meta name="cover" content="cover"/>':"")+
           '<meta property="dcterms:modified">'+now+"</meta></metadata><manifest>"+items.join("")+
-          "</manifest><spine>"+spine.join("")+"</spine></package>");
+          '</manifest><spine toc="ncx">'+spine.join("")+"</spine></package>");
         return new Blob([zip.finish()],{type:"application/epub+zip"});
       }
     };

@@ -217,11 +217,19 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       if(!index.has(k)) index.set(k,[]);
       index.get(k).push({id,branch,read});
     }
+    const volumeOf=row=>str(row?.volume)||"1";
     const order=rows.every(row=>str(row?.itemNumber) && Number.isFinite(+row.itemNumber));
-    if(order) rows.sort((a,b)=>+a.itemNumber-+b.itemNumber);
+    if(order) {
+      rows.sort((a,b)=>+a.itemNumber-+b.itemNumber);
+      // Some catalogues restart itemNumber in each volume. Group only when
+      // positions collide across volumes, preserving the order within each.
+      const restarts=rows.some((row,i)=>i && +row.itemNumber===+rows[i-1].itemNumber &&
+        volumeOf(row)!==volumeOf(rows[i-1]));
+      if(restarts) rows.sort((a,b)=>(+volumeOf(a)||0)-(+volumeOf(b)||0));
+    }
     let missing=0, duplicates=0, alternatives=0;
     for(const row of rows) {
-      const volume=str(row?.volume)||"1", number=str(row?.number);
+      const volume=volumeOf(row), number=str(row?.number);
       const k=key(volume,number), choices=index.get(k);
       if(!choices){missing++;continue;}
       if(used.has(k)){duplicates++;continue;}

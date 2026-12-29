@@ -20,6 +20,10 @@ header,footer,.rangeTitle,#copy,#savedBook{justify-content:space-between}
 header{height:100px}
 .brand{gap:11px;letter-spacing:-1.05px;font-weight:800;font-size:25px}
 .tools{gap:20px}
+#getApp{display:flex;align-items:center;justify-content:center;gap:9px;padding:6px 15px;min-height:46px;border-radius:15px;background:var(--cta);color:#fff;text-decoration:none;font-size:14px;font-weight:800;line-height:1.25;white-space:nowrap}
+#getApp:hover{background:var(--hover)}
+#getApp small{display:block;font-size:11px;font-weight:600;letter-spacing:.04em;text-align:center}
+.appGuide .secondary{margin-top:14px}
 button,a,summary,select{font:inherit;color:var(--blue);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button{border:0;background:transparent;padding:0}
 button:disabled{cursor:default;opacity:.64}
@@ -216,6 +220,20 @@ dialog h2{padding-right:32px}
   .formats{gap:5px}
   .formats button{font-size:13px}
   .primary,.secondary{font-size:15px}
+}
+@media(max-width:560px){
+  .tools{gap:4px}
+  #getApp{padding-inline:11px;font-size:13px;gap:6px;border-radius:13px}
+  body>header #getApp ~ .help{width:40px;gap:0;font-size:0}
+  body>header #getApp ~ .help .icon{display:block}
+}
+@media(max-width:399px){
+  #getApp .icon{display:none}
+}
+@media(max-width:339px){
+  .brand{font-size:18px;gap:5px}
+  .tools{gap:1px}
+  #getApp{padding-inline:7px;font-size:12px}
 }
 @media(prefers-reduced-motion:no-preference){
   button,.primary,.secondary,#drop{transition:background-color .15s,color .15s,box-shadow .15s}
