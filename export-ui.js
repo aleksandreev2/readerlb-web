@@ -24,7 +24,7 @@
     fb2:"Книга с оглавлением для совместимых читалок.",
     txt:"Только текст в UTF-8, без обложки и иллюстраций."
   };
-  let task=null, books=[], current=null, format="pdf", imageURL=null, sourceTask=null;
+  let task=null, books=[], current=null, format="pdf", imageURL=null, sourceTask=null, bookTask=null;
   const hasPicker=typeof window.showDirectoryPicker==="function";
   $("pickLibrary").hidden=!hasPicker && !("webkitdirectory" in $("directoryInput"));
 
@@ -52,7 +52,8 @@
   function start() {
     task?.abort();
     sourceTask?.abort();
-    task=sourceTask=current=null;
+    bookTask?.abort();
+    task=sourceTask=bookTask=current=null;
     clearCover();
     forgetDownload();
     books=[];
@@ -127,8 +128,33 @@
     updateSelection();
   };
   async function selectBook(){
+    bookTask?.abort();
     clearCover();
-    const book=current=books[choices.selectedIndex];
+    forgetDownload();
+    current=null;
+    const index=choices.selectedIndex;
+    const entry=books[index];
+    if(!entry) return;
+    const control=bookTask=new AbortController();
+    $("bookDetails").hidden=true;
+    $("bookStatus").hidden=false;
+    phase("exportOptions");
+    if(entry.load) {
+      try {
+        const result=await entry.load(control.signal);
+        if(control.signal.aborted) return;
+        books[index]=result;
+      } catch(reason) {
+        if(!control.signal.aborted) fail(reason);
+        return;
+      } finally {
+        if(bookTask===control) $("bookStatus").hidden=true;
+      }
+    }
+    bookTask=null;
+    $("bookStatus").hidden=true;
+    $("bookDetails").hidden=false;
+    const book=current=books[index];
     $("exportTitle").textContent=book.title;
     $("exportStats").textContent=(book.author?book.author+" · ":"")+"Скачано глав — "+book.chapters.length;
     book.multi=book.chapters.some(c=>c.volume!=="1");
@@ -139,7 +165,6 @@
     all();
     setFormat(format);
     warn();
-    phase("exportOptions");
     try {
       const cover=await book.cover();
       if(book!==current || !cover) return;
@@ -160,7 +185,12 @@
     try {
       const source=await get();
       if(control.signal.aborted) return;
-      const found=await openLibrary(source,control.signal);
+      const found=await openLibrary(source,control.signal,{shelf:true,progress(n,total) {
+        if(control.signal.aborted) return;
+        bar.max=total;
+        bar.value=n;
+        $("exportStatus").textContent="Читаю названия книг · "+n+" из "+total;
+      }});
       if(control.signal.aborted) return;
       if(source!==installer.getFolder()) await installer.remember(source);
       if(control.signal.aborted) return;

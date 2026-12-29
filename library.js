@@ -2,7 +2,7 @@
 
 // The central directories and book metadata are indexed once. No chapter or
 // cover is read until requested, including when the source is a folder handle.
-async function openLibrary(input, signal) {
+async function openLibrary(input, signal, {shelf=false,progress}={}) {
   const check = () => { if (signal?.aborted) throw new DOMException("Чтение отменено", "AbortError"); };
   const fail = text => { throw new Error(text); };
   const str = value => typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
@@ -99,7 +99,8 @@ async function openLibrary(input, signal) {
     return entries;
   }
 
-  const folders=new Map();
+  const folders=new Map(), previews=[];
+  const titleOf=(media,leaf)=>str(media?.rusName)||str(media?.name)||str(media?.engName)||leaf;
   function add(path,load) {
     const slash=path.lastIndexOf("/"), folder=path.slice(0,slash+1), filename=path.slice(slash+1);
     if(!/^(info\.json|chapters\.json|.*\.(?:jpe?g|webp|png|gif))$/i.test(filename) && !archiveName.test(filename)) return;
@@ -123,6 +124,24 @@ async function openLibrary(input, signal) {
       else if(!prefix && entry.kind==="directory" && /^\d+--/.test(name)) children.push([entry,name+"/"]);
     }
     if(!folders.get(prefix)?.has("info.json")) {
+      // Android's directory picker can take seconds to enumerate thousands of
+      // chapter ZIPs. Show the shelf from info.json first, then open one title.
+      if(shelf && children.length>1) {
+        for(const [child] of children) {
+          check();
+          let title=child.name;
+          try {
+            const info=await bounded(async()=>(await child.getFileHandle("info.json")).getFile(),limits.metadata);
+            title=titleOf(parse(text(info),"info.json")?.media,child.name);
+          } catch(error) {
+            if(error.name==="AbortError") throw error;
+            // Keep the entry selectable so the full reader can explain any error.
+          }
+          previews.push({title,load:async signal=>(await openLibrary(child,signal))[0]});
+          progress?.(previews.length,children.length);
+        }
+        return;
+      }
       for(const [child,path] of children) await scanFolder(child,path);
     }
   }
@@ -134,6 +153,7 @@ async function openLibrary(input, signal) {
     }
   } else if(input?.kind==="directory") {
     await scanFolder(input);
+    if(previews.length) return previews;
   } else if(input instanceof Blob) {
     for(const [path,read] of await indexZip(input)) add(path,read);
   } else fail("Выберите папку book, папку скачанной книги или ZIP с её файлами.");
@@ -152,7 +172,7 @@ async function openLibrary(input, signal) {
       if(!media || !Array.isArray(rows)) fail("Неизвестный формат описания книги или оглавления.");
       const leaf=path.split("/").slice(-2)[0] || (input.kind==="directory"?input.name:"");
       const slugUrl=str(media.slugUrl)||leaf;
-      const title=str(media.rusName)||str(media.name)||str(media.engName)||leaf;
+      const title=titleOf(media,leaf);
       if(!title) fail("В описании книги нет названия.");
       const authors=Array.isArray(media.authors)?media.authors:[];
       const author=[...new Set(authors.map(a=>str(a?.name??a)).filter(Boolean))].join(", ");

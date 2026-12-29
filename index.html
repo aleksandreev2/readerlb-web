@@ -126,6 +126,8 @@
       </div>
       <div id="exportOptions" hidden>
         <label id="shelf" hidden>Книга<select id="sourceBook"></select></label>
+        <p id="bookStatus" class="safety" role="status" hidden>Ищу главы этой книги…</p>
+        <div id="bookDetails">
         <div class="book">
           <img id="exportCover" alt="Обложка" hidden>
           <div><h2 id="exportTitle"></h2><p class="hint" id="exportStats"></p></div>
@@ -147,6 +149,7 @@
         <p class="safety" id="formatHint"></p>
         <button id="saveExport" class="primary">Скачать PDF</button>
         <a id="exportFile" class="secondary" download hidden></a>
+        </div>
         <button class="link" id="changeSource">Выбрать другую папку или ZIP</button>
       </div>
       <div id="exportBusy" class="state" role="status" hidden>
