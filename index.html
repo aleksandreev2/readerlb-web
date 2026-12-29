@@ -3,32 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#edf5ff">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Переплёт · Книги для RanobeLib</title>
+<meta name="theme-color" content="#eff3fb">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Переплёт · Конвертер книг для RanobeLib</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path fill="#2258d8" d="M2 6Q14 5 19 12V36Q12 30 2 31ZM38 6Q26 5 21 12V36Q27 30 38 31Z"/><path fill="#ffad44" d="M24 4L33 1V21L28 18L24 24Z"/></svg>Переплёт</div>
-  <button class="help" id="help"><span aria-hidden="true">?</span> Как установить</button>
+  <div class="brand"><svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#3455d8"/><path fill="#fff" d="M7 12q8 0 14 4v19q-6-5-14-5Zm30 0q-8 0-14 4v19q6-5 14-5Z"/><path fill="#ffc05f" d="M29 8h5v13l-2.5-2-2.5 2Z"/></svg>Переплёт</div>
+  <div class="tools">
+    <button class="help" id="help"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01"/></svg>Помощь</button>
+    <button id="theme" aria-label="Переключить тему">
+      <svg class="icon moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13a9 9 0 1 1-10-10 7.6 7.6 0 0 0 10 10Z"/></svg>
+      <svg class="icon sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+    </button>
+  </div>
 </header>
 <main>
-  <section class="panel">
-    <div id="welcome">
-      <div class="sky">
-        <div><h1>Книга для<br>RanobeLib</h1>
-        <p>Подготовьте ZIP для раздела «Загрузки» на Android.</p></div>
-        <img src="island.svg" alt="" width="470" height="320">
+  <div class="panel">
+    <div class="sky">
+      <div class="headline">
+        <h1 id="heroTitle">Книги для<br>RanobeLib</h1>
+        <p id="heroHint">Добавьте книгу в «Загрузки» на Android прямо из браузера.</p>
       </div>
+      <img src="island.svg" alt="" width="520" height="406">
+    </div>
+    <div class="workspace">
+    <nav class="modes" aria-label="Направление конвертации">
+      <button id="toLib" aria-pressed="true" aria-controls="importView"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>В RanobeLib</button>
+      <button id="fromLib" aria-pressed="false" aria-controls="exportView"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>Из RanobeLib</button>
+    </nav>
+    <section id="importView" aria-label="Установка книги">
+    <div id="welcome">
       <div class="tray">
         <div id="drop">
           <input id="file" type="file" accept=".epub,.fb2,.pdf,application/pdf,application/epub+zip,application/x-fictionbook+xml,application/xml,text/xml,application/octet-stream" hidden>
+          <div class="papers" aria-hidden="true"><i>FB2</i><i>PDF</i><i>EPUB</i></div>
+          <p class="filetypes">EPUB, FB2 или PDF</p>
           <button class="primary" id="pick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>Выбрать книгу</button>
-          <p><span class="desktop">или перетащите сюда </span>EPUB, FB2 или PDF</p>
+          <p class="desktop">или перетащите файл сюда</p>
         </div>
         <p role="alert" id="error" hidden></p>
-        <button class="link" id="example">Попробовать на примере</button>
+        <button class="link demo" id="example">Попробовать на примере</button>
       </div>
     </div>
     <div id="busy" class="state" role="status" hidden>
@@ -55,7 +71,10 @@
           <button type="button" class="link" id="forgetBook">Забыть папку</button>
         </div>
       </section>
-      <div class="actions"><a class="primary" id="download" download>Скачать ZIP</a></div>
+      <div class="actions">
+        <a class="primary" id="download" download>Скачать ZIP</a>
+        <button class="link blocked" id="blocked">Видно только media или нет папки data?</button>
+      </div>
       <div class="steps" id="manualSteps">
         <h3>Как установить вручную</h3>
         <ol>
@@ -69,7 +88,6 @@
           </li>
           <li>В RanobeLib заново откройте <b>Меню → Загрузки</b>, чтобы обновить список.</li>
         </ol>
-        <button class="link" id="blocked">Не видно папку Android/data?</button>
       </div>
       <details id="unpacked"><summary>Как проверить распаковку</summary>
         <p>Внутри <b>book</b> должна появиться папка <strong id="folder"></strong> с файлами <code>info.json</code> и <code>chapters.json</code>. Архивы глав оставьте как есть.</p>
@@ -89,12 +107,85 @@
       </details>
       <button class="link" id="again">Выбрать другую книгу</button>
     </div>
-  </section>
-  <div class="privacy"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>Книга обрабатывается на вашем устройстве</div>
+    </section>
+    <section id="exportView" aria-label="Экспорт скачанных глав" hidden>
+      <div id="exportStart">
+        <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
+        <input type="file" id="directoryInput" webkitdirectory multiple hidden>
+        <h2>Где лежат главы?</h2>
+        <p class="hint">Откройте папку <b>book</b> или папку одной книги внутри неё. Нужны главы, уже скачанные в приложении.</p>
+        <code class="path">Android/data/ru.libappc/files/book</code>
+        <button id="readSaved" class="primary" hidden>Открыть мои загрузки</button>
+        <div class="sources">
+          <button id="pickLibrary" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V5q0-2 2-2h5l3 3h8q2 0 2 2v11q0 2-2 2H4q-2 0-2-2ZM2 10h20"/></svg><span id="pickFolderLabel">Выбрать папку</span></button>
+          <button id="zipPick" class="secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6q-2 0-2 2v16q0 2 2 2h12q2 0 2-2V8Zm0 0v6h6M9 2v2m2 1v2M9 8v2m2 1v2m-3 2h4v3H8z"/></svg>Открыть ZIP</button>
+        </div>
+        <button class="link blocked" id="exportBlocked">Видно только media или нет папки data?</button>
+        <button class="link" id="forgetSaved" hidden>Забыть папку</button>
+        <button class="link demo" id="exportDemo">Попробовать на примере</button>
+      </div>
+      <div id="exportOptions" hidden>
+        <label id="shelf" hidden>Книга<select id="sourceBook"></select></label>
+        <div class="book">
+          <img id="exportCover" alt="Обложка" hidden>
+          <div><h2 id="exportTitle"></h2><p class="hint" id="exportStats"></p></div>
+        </div>
+        <div id="exportWarnings"></div>
+        <div class="rangeTitle"><h3>Главы</h3><button class="link" id="allChapters">Выбрать все</button></div>
+        <div class="range">
+          <label>С главы<select id="startChapter"></select></label>
+          <label>По главу<select id="endChapter"></select></label>
+        </div>
+        <p class="safety" id="selection" role="status"></p>
+        <h3>Формат книги</h3>
+        <div class="formats" role="group" aria-label="Формат книги">
+          <button data-format="pdf" aria-pressed="true">PDF</button>
+          <button data-format="epub" aria-pressed="false">EPUB</button>
+          <button data-format="fb2" aria-pressed="false">FB2</button>
+          <button data-format="txt" aria-pressed="false">TXT</button>
+        </div>
+        <p class="safety" id="formatHint"></p>
+        <button id="saveExport" class="primary">Скачать PDF</button>
+        <a id="exportFile" class="secondary" download hidden></a>
+        <button class="link" id="changeSource">Выбрать другую папку или ZIP</button>
+      </div>
+      <div id="exportBusy" class="state" role="status" hidden>
+        <h2 id="exportStatus">Открываю книгу</h2>
+        <progress id="exportProgress" aria-label="Создание книги"></progress>
+        <p class="safety">Оставьте вкладку открытой до конца обработки.</p>
+        <button class="link" id="stopExport">Отменить</button>
+      </div>
+      <p role="alert" id="exportError" hidden></p>
+    </section>
+    </div>
+  </div>
+  <footer>
+    <div class="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>Файлы остаются на вашем устройстве</div>
+    <div class="credit">Разработал <strong>dollar</strong></div>
+  </footer>
 </main>
+<dialog id="accessGuide" aria-labelledby="accessTitle">
+  <button id="closeAccess" aria-label="Закрыть">×</button>
+  <h2 id="accessTitle">Где папка data?</h2>
+  <p>Если в Android видна только <b>media</b> и написано «Выберите другую папку», система скрыла <b>data</b>. Не создавайте папку <b>book</b> в media. RanobeLib её там не увидит.</p>
+  <h3>Попробуйте через компьютер</h3>
+  <ol>
+    <li>Скачайте хотя бы одну главу в RanobeLib, чтобы приложение создало папку.</li>
+    <li>Подключите разблокированный телефон к компьютеру по USB. В уведомлении на телефоне выберите <b>«Передача файлов»</b>.</li>
+    <li>В проводнике компьютера откройте внутреннюю память телефона и проверьте путь <code>Android/data/ru.libappc/files/book</code>.</li>
+  </ol>
+  <p><b>Чтобы установить книгу,</b> распакуйте ZIP на компьютере в папку с именем архива без .zip. Скопируйте эту папку с номером в <b>book</b>, не заменяя существующие книги. В RanobeLib заново откройте «Загрузки».</p>
+  <p><b>Чтобы сохранить главы,</b> скопируйте из <b>book</b> папку нужной книги на компьютер. Откройте этот сайт на компьютере и выберите копию через «Из RanobeLib» → «Выбрать папку». Архивы глав распаковывать не нужно.</p>
+  <p>Доступ по USB зависит от прошивки. Если она тоже скрывает папку, сайт не сможет её открыть. Для экспорта подойдёт уже имеющийся ZIP с файлами книги.</p>
+  <p><a href="https://www.mi.com/ru/support/faq/details/KA-09956/" rel="noreferrer" target="_blank">Справка Xiaomi о доступе к data</a></p>
+</dialog>
 <dialog id="guide" aria-labelledby="helpTitle">
   <button id="close" aria-label="Закрыть">×</button>
-  <h2 id="helpTitle">Как добавить книгу</h2>
+  <h2 id="helpTitle">Как пользоваться</h2>
+  <h3>Из RanobeLib в файл</h3>
+  <p>Скачайте главы в приложении. На вкладке «Из RanobeLib» нажмите «Открыть мои загрузки», если папка уже сохранена. Или укажите папку <code>Android/data/ru.libappc/files/book</code> либо папку книги с номером. Для экспорта достаточно доступа на чтение.</p>
+  <p>Можно открыть ZIP с файлами <code>info.json</code>, <code>chapters.json</code> и архивами глав. Выберите книгу, первую и последнюю главы, формат и нажмите «Скачать». Для одной главы укажите её дважды. Если Android закрыл доступ, попробуйте скопировать папку книги на компьютер по USB и открыть её там.</p>
+  <h3>Из файла в RanobeLib</h3>
   <p>Если папки <b>book</b> ещё нет, сначала скачайте любую главу в RanobeLib.</p>
   <h3>Прямо из браузера</h3>
   <p>Нажмите «Установить в RanobeLib». В первый раз выберите <code>Android/data/ru.libappc/files/book</code> и разрешите запись. Выбирайте именно эту папку. Браузер сообщает сайту только её имя. Дождитесь завершения и заново откройте <b>Меню → Загрузки</b>.</p>
@@ -117,6 +208,11 @@
 <script src="books.js"></script>
 <script src="pdf.js"></script>
 <script src="install.js"></script>
+<script src="library.js"></script>
+<script src="formats.js"></script>
+<script src="vendor/pt-serif.js"></script>
+<script src="write-pdf.js"></script>
 <script src="app.js"></script>
+<script src="export-ui.js"></script>
 </body>
 </html>

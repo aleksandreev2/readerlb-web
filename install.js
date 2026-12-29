@@ -1,6 +1,6 @@
 "use strict";
 
-// The only persisted value is the user-selected directory handle, never a book.
+// Store a user-selected directory reference and its purpose, never book contents.
 function bookPreference(action, handle) {
   return new Promise((resolve,reject)=>{
     const open=indexedDB.open("pereplet",1);
@@ -70,46 +70,71 @@ function makeInstaller($) {
   const status=$("installStatus"), forget=$("forgetBook");
   const enabled=window.isSecureContext && typeof window.showDirectoryPicker==="function" &&
     typeof window.FileSystemFileHandle?.prototype.createWritable==="function";
-  if(!enabled) return {reset(){},prepare(){}};
-
-  let folder=null, files=null, slug="", saved=false, loading=true, busy=false, done=false;
+  let folder=null, readOnly=false, files=null, slug="", saved=false, loading=true, busy=false, done=false;
   function notice(text,state="") {
     status.textContent=text;
     status.dataset.state=state;
   }
   function render() {
+    $("readSaved").hidden=$("forgetSaved").hidden=!folder;
+    $("pickFolderLabel").textContent=folder?"Другая папка":"Выбрать папку";
+    $("pickLibrary").className=folder?"secondary":"primary";
     panel.setAttribute("aria-busy",String(busy));
     button.disabled=busy||done||loading;
     button.dataset.done=String(done);
     button.textContent=done?"✓ Книга установлена":busy?"Установка…":"Установить в RanobeLib";
     $("again").disabled=forget.disabled=$("openBook").disabled=busy;
-    $("installHelp").hidden=$("installPath").hidden=busy||!!folder||done;
+    $("fromLib").disabled=busy;
+    $("installHelp").hidden=$("installPath").hidden=busy||!!folder&&!readOnly||done;
     $("manualSteps").hidden=done;
-    $("savedBook").hidden=!folder;
+    $("savedBook").hidden=!folder||readOnly;
     $("savedHint").textContent=saved?"Папка book сохранена":"Папка book выбрана для этой вкладки";
   }
   $("download").addEventListener("click",()=>{$("manualSteps").hidden=false;});
-  bookPreference("get").then(handle=>{
-    if(handle?.kind==="directory" && handle.name==="book") {
+  const ready=bookPreference("get").then(value=>{
+    // Older installations stored the handle itself.
+    const handle=value?.handle || value;
+    if(handle?.kind==="directory" && handle.name==="book" && typeof window.showDirectoryPicker==="function") {
       folder=handle;
+      readOnly=!!value.readOnly;
       saved=true;
     }
   }).catch(()=>{}).finally(()=>{loading=false;render();});
 
-  forget.onclick=async()=>{
-    button.disabled=forget.disabled=true;
+  forget.onclick=$("forgetSaved").onclick=async()=>{
+    button.disabled=forget.disabled=$("forgetSaved").disabled=true;
     try {
       if(saved) await bookPreference("delete");
       saved=false;
       folder=null;
+      readOnly=false;
+      bookFolder=undefined;
+      $("openBook").textContent="Выбрать папку book";
+      $("pickerHint").textContent="";
       if(!done) notice("Папка забыта. При установке выберите её заново.");
-    } catch {notice("Не удалось забыть папку. Очистите данные сайта в браузере.","error");}
-    finally {render();}
+    } catch {
+      const message="Не удалось забыть папку. Очистите данные сайта в браузере.";
+      notice(message,"error");
+      $("exportError").textContent=message;
+      $("exportError").hidden=false;
+    } finally {$("forgetSaved").disabled=false;render();}
   };
+
+  async function remember(chosen,forReading=true) {
+    if(chosen?.kind!=="directory" || chosen.name!=="book") return;
+    await ready;
+    if(forReading && folder && await folder.isSameEntry(chosen).catch(()=>false)) return;
+    folder=chosen;
+    readOnly=forReading;
+    try {await bookPreference("put",{handle:chosen,readOnly});saved=true;}
+    catch {saved=false;}
+    render();
+  }
 
   async function destination() {
     const access={mode:"readwrite"};
-    const chosen=folder || await window.showDirectoryPicker({id:"ranobelib-book",...access});
+    // An export source can be a backup. Never treat it as an install destination.
+    const chosen=folder && !readOnly ? folder : await window.showDirectoryPicker({id:"ranobelib-book",...access});
     if(chosen.name!=="book"){
       notice("Выберите папку book внутри Android/data/ru.libappc/files. Ничего не записано.","error");
       return null;
@@ -118,11 +143,7 @@ function makeInstaller($) {
        await chosen.requestPermission(access)!=="granted"){
       throw new DOMException("Permission denied","NotAllowedError");
     }
-    if(!folder) {
-      folder=chosen;
-      try {await bookPreference("put",folder);saved=true;}
-      catch {saved=false;}
-    }
+    if(!folder || readOnly) await remember(chosen,false);
     return chosen;
   }
 
@@ -164,8 +185,11 @@ function makeInstaller($) {
     }
   };
   return {
+    remember,
+    getFolder(){return folder;},
     reset(){files=null;done=false;notice("");},
     prepare(result){
+      if(!enabled) return;
       files=result.files;
       slug=result.manifest.slugUrl;
       panel.hidden=false;

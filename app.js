@@ -2,7 +2,10 @@
 
 const $=id=>document.getElementById(id);
 const installer=makeInstaller($);
-const show=id=>["welcome","busy","result"].forEach(name=>$(name).hidden=name!==id);
+function show(id) {
+  for(const name of ["welcome","busy","result"]) $(name).hidden=name!==id;
+  if(!$("importView").hidden) document.body.classList.toggle("focused",id!=="welcome");
+}
 let active=null, output=null, preview=null;
 const humanSize=size=>size<1048576 ? Math.max(1,Math.round(size/1024))+" КБ" :
   (size/1048576).toLocaleString("ru",{maximumFractionDigits:1})+" МБ";
@@ -103,6 +106,7 @@ $("file").onchange=e=>processBook(e.target.files[0]);
 $("drop").onclick=e=>{if(!e.target.closest("button,input")) $("file").click();};
 for(const t of ["dragover","drop","dragleave"]) window.addEventListener(t,e=>{
   e.preventDefault();
+  if($("importView").hidden) return;
   $("drop").classList.toggle("over", t==="dragover");
   if(t==="drop" && !$("welcome").hidden) {
     if(e.dataTransfer.files.length!==1) message("Выберите одну книгу.");
@@ -114,7 +118,9 @@ $("share").onclick=async()=>{
   catch(error){if(error.name!=="AbortError") $("next").textContent="Браузер не смог передать ZIP. Скачайте пакет и откройте через «Добавить новеллу» в ReaderLB.";}
 };
 $("cancel").onclick=$("again").onclick=()=>{reset();$("pick").focus();};
-$("help").onclick=$("blocked").onclick=()=>$("guide").showModal();
+$("help").onclick=()=>$("guide").showModal();
+$("blocked").onclick=$("exportBlocked").onclick=()=>$("accessGuide").showModal();
+$("closeAccess").onclick=()=>$("accessGuide").close();
 // Chrome can launch Xiaomi's file manager. The app decides which folder to show.
 if(/Android/i.test(navigator.userAgent) && /^https?:$/.test(location.protocol)){
   const fallback=new URL("#noExplorer",location.href);
@@ -192,4 +198,7 @@ async function example() {
   });
   return new File([data],"Третий маяк.epub",{type:"application/epub+zip"});
 }
-$("example").onclick=async()=>processBook(await example());
+$("example").onclick=async()=>{
+  const book=await example();
+  if(!$("importView").hidden && !$("welcome").hidden) processBook(book);
+};
