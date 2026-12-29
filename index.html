@@ -12,9 +12,9 @@
 <header>
   <div class="brand"><svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#3455d8"/><path fill="#fff" d="M7 12q8 0 14 4v19q-6-5-14-5Zm30 0q-8 0-14 4v19q6-5 14-5Z"/><path fill="#ffc05f" d="M29 8h5v13l-2.5-2-2.5 2Z"/></svg>Переплёт</div>
   <div class="tools">
-    <a id="getApp" href="downloads/Pereplet-1.0.0-beta.3.apk" download rel="noreferrer" title="Переплёт для Android 10 и новее · 1,3 МБ">
+    <a id="getApp" href="downloads/Pereplet-1.0.0-beta.9.apk" download rel="noreferrer" title="Переплёт для Android 10 и новее · 1,3 МБ">
       <svg aria-hidden="true" class="lucide lucide-download icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-      <span>Скачать APK<small>1.0.0-beta.3</small></span>
+      <span>Скачать APK<small>1.0.0-beta.9</small></span>
     </a>
     <button class="help" id="help"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01"/></svg>Помощь</button>
     <button id="theme" aria-label="Переключить тему">
@@ -177,9 +177,9 @@
   <p>Если в Android видна только <b>media</b> и написано «Выберите другую папку», система скрыла <b>data</b>. Не создавайте папку <b>book</b> в media. RanobeLib её там не увидит.</p>
   <div class="appGuide">
     <h3>На телефоне без компьютера</h3>
-    <p>Установите «Переплёт» и нажмите «Подключить RanobeLib». Если Android скрывает папку, выберите Shizuku и следуйте подсказкам. Доступ зависит от прошивки.</p>
-    <p>Нажмите «+», чтобы добавить книгу из файла или ZIP. Для экспорта нажмите на книгу в библиотеке.</p>
-    <a class="secondary" href="downloads/Pereplet-1.0.0-beta.3.apk" download rel="noreferrer">Скачать APK для Android 10+</a>
+    <p>В «Переплёте» нажмите «Подключить библиотеку». Если Android скрывает папку, мастер поможет запустить Shizuku. После перезагрузки выберите «Восстановить доступ».</p>
+    <p>Нажмите «+», чтобы установить книгу из файла или ZIP. Для экспорта откройте книгу в библиотеке, выберите главы и нажмите «Предпросмотр».</p>
+    <a class="secondary" href="downloads/Pereplet-1.0.0-beta.9.apk" download rel="noreferrer">Скачать APK для Android 10+</a>
   </div>
   <h3>Попробуйте через компьютер</h3>
   <ol>
@@ -195,10 +195,11 @@
 <dialog id="guide" aria-labelledby="helpTitle">
   <button id="close" aria-label="Закрыть">×</button>
   <h2 id="helpTitle">Как пользоваться</h2>
+  <p><a href="https://github.com/aleksandreev2/readerlb-web/blob/main/docs/guide.md" target="_blank" rel="noreferrer">Пошаговая инструкция со скриншотами</a> · <a href="https://github.com/aleksandreev2/readerlb-web/blob/main/LICENSE" target="_blank" rel="noreferrer">Лицензия</a></p>
   <div class="appGuide">
     <h3>Приложение для Android 10+</h3>
-    <p><a href="downloads/Pereplet-1.0.0-beta.3.apk" download rel="noreferrer">Скачать «Переплёт» (APK, 1,3 МБ)</a>. Откройте файл в загрузках и нажмите «Установить» или «Обновить». Если у вас уже есть «Переплёт», удалять его не нужно.</p>
-    <p>Если файл не скачивается, откройте <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.3" target="_blank" rel="noreferrer">страницу версии на GitHub</a> и выберите файл с расширением .apk.</p>
+    <p><a href="downloads/Pereplet-1.0.0-beta.9.apk" download rel="noreferrer">Скачать «Переплёт» (APK, 1,3 МБ)</a>. Откройте файл в загрузках и нажмите «Установить» или «Обновить». Если у вас уже есть «Переплёт», удалять его не нужно.</p>
+    <p>Если файл не скачивается, откройте <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.9" target="_blank" rel="noreferrer">страницу версии на GitHub</a> и выберите файл с расширением .apk.</p>
   </div>
   <h3>Из RanobeLib в файл</h3>
   <p>Скачайте главы в приложении. На вкладке «Из RanobeLib» нажмите «Открыть мои загрузки», если папка уже сохранена. Или укажите папку <code>Android/data/ru.libappc/files/book</code> либо папку книги с номером. Для экспорта достаточно доступа на чтение.</p>
