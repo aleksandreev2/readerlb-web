@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#edf5ff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Переплёт · Книги для RanobeLib</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path fill="#2258d8" d="M2 6Q14 5 19 12V36Q12 30 2 31ZM38 6Q26 5 21 12V36Q27 30 38 31Z"/><path fill="#ffad44" d="M24 4L33 1V21L28 18L24 24Z"/></svg>Переплёт</div>
+  <button class="help" id="help"><span aria-hidden="true">?</span> Как установить</button>
+</header>
+<main>
+  <section class="panel">
+    <div id="welcome">
+      <div class="sky">
+        <div><h1>Книга для<br>RanobeLib</h1>
+        <p>Подготовьте ZIP для раздела «Загрузки» на Android.</p></div>
+        <img src="island.svg" alt="" width="470" height="320">
+      </div>
+      <div class="tray">
+        <div id="drop">
+          <input id="file" type="file" accept=".epub,.fb2,.pdf,application/pdf,application/epub+zip,application/x-fictionbook+xml,application/xml,text/xml,application/octet-stream" hidden>
+          <button class="primary" id="pick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>Выбрать книгу</button>
+          <p><span class="desktop">или перетащите сюда </span>EPUB, FB2 или PDF</p>
+        </div>
+        <p role="alert" id="error" hidden></p>
+        <button class="link" id="example">Попробовать на примере</button>
+      </div>
+    </div>
+    <div id="busy" class="state" role="status" hidden>
+      <strong id="filename"></strong>
+      <h2 id="status">Читаю книгу</h2>
+      <progress max="1" id="bar"></progress>
+      <p>Оставьте вкладку открытой до конца обработки.</p>
+      <button class="link" id="cancel">Отменить</button>
+    </div>
+    <div id="result" class="state" hidden>
+      <div class="book">
+        <img id="cover" hidden alt="Обложка">
+        <div><span class="ready">Пакет готов</span><h2 id="title"></h2><p id="stats"></p></div>
+      </div>
+      <div id="notes"></div>
+      <section id="installPanel" aria-label="Прямая установка" hidden>
+        <button type="button" class="primary" id="install" disabled>Установить в RanobeLib</button>
+        <progress id="installProgress" aria-label="Установка книги" hidden></progress>
+        <p id="installStatus" role="status"></p>
+        <p id="installHelp" class="safety">При первой установке выберите папку <b>book</b> и разрешите запись. Проверьте путь перед подтверждением.</p>
+        <code id="installPath">Android/data/ru.libappc/files/book</code>
+        <div id="savedBook" hidden>
+          <span class="safety" id="savedHint"></span>
+          <button type="button" class="link" id="forgetBook">Забыть папку</button>
+        </div>
+      </section>
+      <div class="actions"><a class="primary" id="download" download>Скачать ZIP</a></div>
+      <div class="steps" id="manualSteps">
+        <h3>Как установить вручную</h3>
+        <ol>
+          <li>В папке <b>Download</b> найдите ZIP с номером <b id="archiveNumber"></b>. Нажмите на него и выберите <b>«Извлечь в…»</b>.
+            <a id="xiaomi" class="secondary" hidden>Открыть проводник Xiaomi</a>
+            <p id="noExplorer" class="safety" hidden>Если проводник не открылся, запустите приложение «Файлы» и найдите ZIP в «Загрузках».</p>
+          </li>
+          <li>Выберите папку <b>book</b> во внутренней памяти и нажмите «Извлечь».
+            <button id="copy" title="Скопировать путь"><code id="path">Android/data/ru.libappc/files/book</code><span id="copyLabel">Копировать</span></button>
+            Используйте режим «В папку с именем архива». На Xiaomi он включён по умолчанию.
+          </li>
+          <li>В RanobeLib заново откройте <b>Меню → Загрузки</b>, чтобы обновить список.</li>
+        </ol>
+        <button class="link" id="blocked">Не видно папку Android/data?</button>
+      </div>
+      <details id="unpacked"><summary>Как проверить распаковку</summary>
+        <p>Внутри <b>book</b> должна появиться папка <strong id="folder"></strong> с файлами <code>info.json</code> и <code>chapters.json</code>. Архивы глав оставьте как есть.</p>
+        <p>Если браузер добавил к имени ZIP « (1)», уберите этот суффикс. Если архиватор не создаёт папку, создайте её с именем выше и распакуйте туда. Существующую книгу не заменяйте без резервной копии.</p>
+        <div id="bookPicker" hidden>
+          <button type="button" class="secondary" id="openBook">Выбрать папку book</button>
+          <p class="safety">Чтобы проверить результат, перейдите в book по пути выше и нажмите «Назад». Для ручной установки доступ сайту не нужен.</p>
+          <p class="safety" id="pickerHint" role="status"></p>
+        </div>
+      </details>
+      <details id="contents"><summary>Проверить оглавление</summary><ol id="chapters"></ol></details>
+      <details id="alternative"><summary>У меня есть ReaderLB</summary>
+        <p>Этот вариант открывается через ReaderLB. Распаковывать его не нужно.</p>
+        <button class="secondary" id="share" hidden>Поделиться файлом</button>
+        <a id="transfer" download>Скачать .readerlb.zip</a>
+        <p id="next"></p>
+      </details>
+      <button class="link" id="again">Выбрать другую книгу</button>
+    </div>
+  </section>
+  <div class="privacy"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>Книга обрабатывается на вашем устройстве</div>
+</main>
+<dialog id="guide" aria-labelledby="helpTitle">
+  <button id="close" aria-label="Закрыть">×</button>
+  <h2 id="helpTitle">Как добавить книгу</h2>
+  <p>Если папки <b>book</b> ещё нет, сначала скачайте любую главу в RanobeLib.</p>
+  <h3>Прямо из браузера</h3>
+  <p>Нажмите «Установить в RanobeLib». В первый раз выберите <code>Android/data/ru.libappc/files/book</code> и разрешите запись. Выбирайте именно эту папку. Браузер сообщает сайту только её имя. Дождитесь завершения и заново откройте <b>Меню → Загрузки</b>.</p>
+  <p>Сайт запоминает папку в этом браузере. При следующей установке может понадобиться подтверждение доступа. Чтобы выбрать другую папку, нажмите «Забыть папку». Если прямая установка недоступна, скачайте ZIP.</p>
+  <h3>Вручную через ZIP</h3>
+  <ol>
+    <li>Выберите книгу и скачайте ZIP. Если браузер добавил к имени <b>(1)</b>, уберите этот суффикс. Имя без расширения должно совпадать с именем папки на странице.</li>
+    <li>На Xiaomi откройте ZIP в проводнике, выберите «Извлечь в…» и укажите <code>Android/data/ru.libappc/files/book</code>. Проводник создаст папку по имени архива.</li>
+    <li>В другом архиваторе выберите «Извлечь в папку с именем архива». Если такой функции нет, создайте в <b>book</b> папку с именем ZIP без расширения и распакуйте туда. Не распаковывайте архивы глав.</li>
+    <li>Проверьте, что <code>info.json</code> находится в папке с номером, а не в самой <b>book</b>. Если такая книга уже есть, не заменяйте её без резервной копии.</li>
+    <li>Снова откройте RanobeLib и перейдите в <b>Меню → Загрузки</b>.</li>
+  </ol>
+  <h3>Доступ к книгам</h3>
+  <p>На <b>Android 10</b> обычно подходит штатный файловый менеджер.</p>
+  <p>На <b>Android 11 и новее</b> система ограничивает доступ к Android/data. Подключите телефон к компьютеру в режиме «Передача файлов» и попробуйте скопировать папку через проводник. Доступ зависит от прошивки.</p>
+  <p>Если запись заблокирована и там, понадобится инструмент с доступом к папке, например <a href="https://github.com/aleksandreev2/readerlb/releases/latest" rel="noreferrer" target="_blank">ReaderLB</a> с настроенным доступом. Сам RanobeLib не открывает ZIP напрямую.</p>
+</dialog>
+<script src="vendor/fflate-0.8.3.js"></script>
+<script src="package.js"></script>
+<script src="books.js"></script>
+<script src="pdf.js"></script>
+<script src="install.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
