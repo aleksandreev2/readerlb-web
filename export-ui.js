@@ -16,6 +16,7 @@
   };
 
   const groups=["exportStart","exportOptions","exportBusy"];
+  const host=window.mobileExport;
   const begin=$("startChapter"), end=$("endChapter"), choices=$("sourceBook");
   const link=$("exportFile"), bar=$("exportProgress"), submit=$("saveExport");
   const hints={
@@ -37,6 +38,7 @@
     $("exportError").hidden=!text;
   }
   function forgetDownload() {
+    if(host){error();return;}
     if(link.hasAttribute("href")) URL.revokeObjectURL(link.href);
     link.removeAttribute("href");
     link.hidden=true;
@@ -50,6 +52,7 @@
     $("exportCover").removeAttribute("src");
   }
   function start() {
+    host?.clear();
     task?.abort();
     sourceTask?.abort();
     bookTask?.abort();
@@ -57,7 +60,7 @@
     clearCover();
     forgetDownload();
     books=[];
-    for(const el of [choices,begin,end,$("exportWarnings")]) el.replaceChildren();
+    for(const el of [choices,begin,end,$("exportWarnings")]) el?.replaceChildren();
     $("zipInput").value=$("directoryInput").value="";
     $("exportStart").classList.remove("over");
     phase("exportStart");
@@ -116,17 +119,19 @@
     submit.textContent="Скачать "+value.toUpperCase();
     $("formatHint").textContent=hints[value];
   }
-  for(const item of document.querySelectorAll("[data-format]"))
-    item.onclick=()=>{if(format!==item.dataset.format) setFormat(item.dataset.format);};
-  $("allChapters").onclick=all;
-  begin.onchange=()=>{
-    if(begin.selectedIndex>end.selectedIndex) end.selectedIndex=begin.selectedIndex;
-    updateSelection();
-  };
-  end.onchange=()=>{
-    if(end.selectedIndex<begin.selectedIndex) begin.selectedIndex=end.selectedIndex;
-    updateSelection();
-  };
+  if(!host){
+    for(const item of document.querySelectorAll("[data-format]"))
+      item.onclick=()=>{if(format!==item.dataset.format) setFormat(item.dataset.format);};
+    $("allChapters").onclick=all;
+    begin.onchange=()=>{
+      if(begin.selectedIndex>end.selectedIndex) end.selectedIndex=begin.selectedIndex;
+      updateSelection();
+    };
+    end.onchange=()=>{
+      if(end.selectedIndex<begin.selectedIndex) begin.selectedIndex=end.selectedIndex;
+      updateSelection();
+    };
+  }
   async function selectBook(){
     bookTask?.abort();
     clearCover();
@@ -158,12 +163,15 @@
     $("exportTitle").textContent=book.title;
     $("exportStats").textContent=(book.author?book.author+" · ":"")+"Скачано глав — "+book.chapters.length;
     book.multi=book.chapters.some(c=>c.volume!=="1");
-    const options=document.createDocumentFragment();
-    book.chapters.forEach((c,i)=>options.append(new Option(chapterName(c),String(i))));
-    begin.replaceChildren(options.cloneNode(true));
-    end.replaceChildren(options);
-    all();
-    setFormat(format);
+    if(host)host.open(book,{phase,warn,error});
+    else {
+      const options=document.createDocumentFragment();
+      book.chapters.forEach((c,i)=>options.append(new Option(chapterName(c),String(i))));
+      begin.replaceChildren(options.cloneNode(true));
+      end.replaceChildren(options);
+      all();
+      setFormat(format);
+    }
     warn();
     try {
       const cover=await book.cover();
@@ -243,7 +251,7 @@
     task=null;
     phase(current?"exportOptions":"exportStart");
   };
-  submit.onclick=async()=>{
+  if(!host)submit.onclick=async()=>{
     if(task || !current) return;
     const control=task=new AbortController();
     const chapters=current.chapters.slice(begin.selectedIndex,end.selectedIndex+1);

@@ -82,6 +82,51 @@ footer{font-size:14px;color:var(--sub);margin:24px 4px 0;gap:12px}
 .privacy .icon{width:18px;height:18px}
 .credit{gap:5px}
 .credit strong{font-weight:800;color:var(--ink)}
+.newsLinks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 20px}
+.newsTrigger{gap:7px;font-size:inherit}
+.newsTrigger .icon{width:18px;height:18px}
+.newsTrigger:active{transform:translateY(1px)}
+#releaseDialog{
+  --inset:clamp(18px,5vw,30px);
+  width:540px;max-width:calc(100vw - 24px);max-height:calc(100vh - 28px);max-height:min(760px,calc(100dvh - 28px));
+  padding:0;overflow-wrap:anywhere;box-shadow:0 24px 70px -24px #06123475;
+}
+#releaseDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.newsHead{display:flex;align-items:center;gap:13px;padding:20px var(--inset);border-bottom:1px solid var(--line)}
+.newsHead>svg{width:44px;height:44px;flex:none}
+.newsHead h2{font-size:clamp(21px,5.6vw,26px);padding-right:0}
+.newsHead span{color:var(--sub);font-size:13px;font-weight:650}
+.newsHead button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;margin-left:auto;margin-right:-9px;flex:none;color:var(--ink)}
+.newsHead button:hover{background:var(--well)}
+.newsHead .icon{width:24px;height:24px}
+.newsText{overflow:auto;overscroll-behavior:contain;outline-offset:-3px;padding:22px var(--inset)}
+.newsText h3{margin:0;display:flex;align-items:center;gap:9px}
+.newsText h3 .icon{color:var(--blue)}
+.newsText ul{margin:11px 0 0;padding-left:23px;color:var(--sub)}
+.newsText ul+h3{margin-top:22px}
+.newsText li{font-size:15px;padding-left:6px;margin-bottom:8px}
+.newsText li:last-child{margin-bottom:0}
+.newsAction{border-top:1px solid var(--line);padding:18px var(--inset) 21px}
+@media(max-width:700px){
+  .newsLinks{gap:0 13px}
+  main footer:has(.newsLinks){flex-direction:column;gap:3px}
+}
+@media(max-width:440px),(max-height:540px){
+  .newsLinks{column-gap:10px}
+  .newsTrigger{font-size:13px;gap:5px}
+  .newsHead{padding-block:13px;gap:10px}
+  .newsHead>svg{width:37px;height:37px}
+  .newsHead span{font-size:12px}
+  .newsText{padding-block:17px}
+  .newsText h3{font-size:16px}
+  .newsText li{font-size:14px;padding-left:3px}
+  .newsAction{padding-block:12px 14px}
+  .newsAction .primary{font-size:15px;min-height:48px;padding:11px 7px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #releaseDialog[open]{animation:openNews .17s ease-out}
+  @keyframes openNews{from{opacity:0;transform:translateY(8px)}}
+}
 .focused .panel{display:block;max-width:688px;margin:0 auto;border-radius:26px}
 .focused main{max-width:688px;margin-top:6px}
 .focused .sky{display:none}

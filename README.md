@@ -4,13 +4,14 @@
 
 <p align="center">
   <a href="https://aleksandreev2.github.io/readerlb-web/"><img src="docs/images/web-button.png" width="215" alt="Открыть в браузере"></a>
-  <a href="https://aleksandreev2.github.io/readerlb-web/downloads/Pereplet-1.0.0-beta.9.apk"><img src="docs/images/apk-button.png" width="215" alt="Скачать Переплёт для Android 10 и новее"></a>
+  <a href="https://aleksandreev2.github.io/readerlb-web/downloads/Pereplet-1.0.0-beta.10.apk"><img src="docs/images/apk-button.png" width="215" alt="Скачать Переплёт для Android 10 и новее"></a>
 </p>
 
 <p align="center">
   <a href="docs/guide.md"><strong>Инструкция</strong></a> ·
+  <a href="docs/guide.md#обновления">Обновления</a> ·
   <a href="docs/guide.md#подключить-shizuku">Настройка Shizuku</a> ·
-  <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.9">beta.9 · Android 10+</a> ·
+  <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.10">beta.10 · Android 10+</a> ·
   <a href="LICENSE">Лицензия</a>
 </p>
 
@@ -25,6 +26,8 @@
 </p>
 
 В приложении можно искать книги по названию и автору, сортировать их в обоих направлениях и добавлять в избранное. На стартовом экране можно оставить библиотеку, конвертер или оба раздела вместе.
+
+> **Обновляетесь с beta.9 или более ранней версии?** Один раз установите новый APK поверх старого. Затем откройте **«Настройки → Обновления»** и включите [уведомления о новых версиях](docs/guide.md#обновления). По умолчанию проверка выключена.
 
 ## С чего начать
 

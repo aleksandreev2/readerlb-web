@@ -6,6 +6,16 @@ async function exportBook(book,format,progress=()=>{},signal) {
   const plainText=value=>String(value??"").replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,"");
   const escape=value=>plainText(value).replace(/&/g,"&amp;").replace(/</g,"&lt;")
     .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  // Render only recognized marks. Never insert source HTML into either format.
+  function inline(block){
+    if(!block.runs)return escape(block.text);
+    const em=format==="fb2"?"emphasis":"em";
+    return block.runs.map(run=>{
+      let text=escape(run.text);
+      if(run.italic)text="<"+em+">"+text+"</"+em+">";
+      return run.bold?"<strong>"+text+"</strong>":text;
+    }).join("");
+  }
   const check=()=>{if(signal?.aborted) throw new DOMException("Отменено","AbortError");};
   check();
   if(!chapters?.length) problem("Выберите хотя бы одну главу.");
@@ -87,7 +97,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
         '<docTitle><text>'+escape(title)+'</text></docTitle><navMap>'+points(toc)+'</navMap></ncx>';
     }
     function block(b) {
-      const t=escape(b.text);
+      const t=inline(b);
       switch(b.type) {
         case "rule":return "<hr/>";
         case "image":return '<figure><img src="../'+image(b.image)+'" alt="'+t+'"/></figure>';
@@ -168,7 +178,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
       return ref;
     }
     function block(b) {
-      const t=escape(b.text);
+      const t=inline(b);
       switch(b.type) {
         case "rule":return "<subtitle>* * *</subtitle>";
         case "image":return image(b.image);

@@ -2,7 +2,7 @@
 
 // The central directories and book metadata are indexed once. No chapter or
 // cover is read until requested, including when the source is a folder handle.
-async function openLibrary(input, signal, {shelf=false,progress}={}) {
+async function openLibrary(input, signal, {shelf=false,progress,singleBook=false}={}) {
   const check = () => { if (signal?.aborted) throw new DOMException("Чтение отменено", "AbortError"); };
   const fail = text => { throw new Error(text); };
   const str = value => typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
@@ -107,7 +107,7 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
     if(!folders.has(folder)) folders.set(folder,new Map());
     const files=folders.get(folder), key=filename.toLowerCase();
     if(files.has(key)) fail("В выбранной папке совпадают имена файлов. Выберите одну папку книги.");
-    files.set(key,load);
+    files.set(key,{filename,load});
   }
   let scanned=0;
   const next=()=>{
@@ -121,7 +121,10 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       if(name.startsWith(".")) continue;
       const path=safePath(prefix+name);
       if(entry.kind==="file") add(path,n=>bounded(()=>entry.getFile(),n));
-      else if(!prefix && entry.kind==="directory" && /^\d+--/.test(name)) children.push([entry,name+"/"]);
+      // Keep legacy "id--" names and accept "id-title" in any alphabet.
+      else if(!singleBook && !prefix && entry.kind==="directory" && /^\d+-[-\p{L}\p{N}]/u.test(name)) {
+        children.push([entry,name+"/"]);
+      }
     }
     if(!folders.get(prefix)?.has("info.json")) {
       // Android's directory picker can take seconds to enumerate thousands of
@@ -137,7 +140,7 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
             if(error.name==="AbortError") throw error;
             // Keep the entry selectable so the full reader can explain any error.
           }
-          previews.push({title,load:async signal=>(await openLibrary(child,signal))[0]});
+          previews.push({title,load:async signal=>(await openLibrary(child,signal,{singleBook:true}))[0]});
           progress?.(previews.length,children.length);
         }
         return;
@@ -166,7 +169,7 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
     try {
       const load=async name=>{
         if(!files.has(name)) fail("Нет файла "+name+". Скопируйте папку книги целиком.");
-        return parse(text(await files.get(name)(limits.metadata)),name);
+        return parse(text(await files.get(name).load(limits.metadata)),name);
       };
       const media=(await load("info.json"))?.media, rows=await load("chapters.json");
       if(!media || !Array.isArray(rows)) fail("Неизвестный формат описания книги или оглавления.");
@@ -189,13 +192,13 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       async function cover() {
         check();
         if(!coverKey) return null;
-        const img=picture(await files.get(coverKey)(limits.image));
+        const img=picture(await files.get(coverKey).load(limits.image));
         if(!img) warn("Не удалось прочитать обложку книги.");
         return img;
       }
-      const chapters=matchChapters(rows,files,warn);
+      const {chapters,archiveCount}=matchChapters(rows,files,warn);
       if(!chapters.length) fail("В папке «"+title+"» нет скачанных глав из оглавления.");
-      books.push({title,author,slugUrl,chapters,cover,warnings});
+      books.push({title,author,slugUrl,chapters,cover,warnings,archiveCount});
     } catch(error) {
       if(error.name==="AbortError") throw error;
       issues.push(error.message);
@@ -209,13 +212,17 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
     if(rows.length>limits.files) fail("Слишком много записей в оглавлении.");
     const index=new Map(), used=new Set(), chapters=[];
     const key=(volume,number)=>volume+":"+number.replace(",",".");
-    for(const [name,read] of files) {
+    // Native range selection counts every matching archive, including other translations
+    // and files absent from chapters.json. Sort the original case-sensitive names.
+    const names=Array.from(files.values(),entry=>entry.filename).filter(name=>archiveName.test(name)).sort();
+    const positions=new Map(names.map((name,i)=>[name,i]));
+    for(const {filename:name,load:read} of files.values()) {
       const match=archiveName.exec(name);
       if(!match) continue;
       const [,volume,number,id,branch]=match;
       const k=key(volume,number);
       if(!index.has(k)) index.set(k,[]);
-      index.get(k).push({id,branch,read});
+      index.get(k).push({id,branch,read,name});
     }
     const volumeOf=row=>str(row?.volume)||"1";
     const order=rows.every(row=>str(row?.itemNumber) && Number.isFinite(+row.itemNumber));
@@ -241,7 +248,8 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       const best=choices.reduce((a,b)=>score(a)>=score(b)?a:b);
       if(choices.length>1) alternatives++;
       used.add(k);
-      chapters.push({volume,number,name:str(row.name),async read(){
+      chapters.push({volume,number,name:str(row.name),id:best.id,branch:best.branch||"",
+        archiveName:best.name,archiveIndex:positions.get(best.name),async read(){
         check();
         try {
           const zip=await indexZip(await best.read(limits.chapter),true);
@@ -255,7 +263,7 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
     if(missing) warn("В оглавлении есть главы без файлов ("+missing+"). В книгу войдут только скачанные.");
     if(duplicates) warn("Повторные записи оглавления пропущены ("+duplicates+").");
     if(alternatives) warn("Для глав с несколькими переводами выбран один архив по данным оглавления ("+alternatives+").");
-    return chapters;
+    return {chapters,archiveCount:names.length};
   }
 
   async function readDocument(zip,warn) {
@@ -269,12 +277,35 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       images.set(leaf,load);
       images.set(leaf.replace(/\.[^.]+$/,""),load);
     }
-    let line="", count=0;
+    let line="", runs=null, count=0;
+    // Plain paragraphs only need a string. Create runs lazily at the first emphasis.
+    function append(value,bold,italic) {
+      if(!value)return;
+      if(bold||italic||runs){
+        if(!runs)runs=line?[{text:line}]:[];
+        runs.push({text:value,bold,italic});
+      }
+      line+=value;
+    }
+    function cleanRuns(parts) {
+      const result=[];
+      let space=false;
+      for(const part of parts) {
+        const text=clean(part.text);
+        if(text){
+          if(result.length && (space || /^\s/.test(part.text)))result.push({text:" "});
+          result.push({...part,text});
+        }
+        space=/\s$/.test(part.text);
+      }
+      return result;
+    }
     function emit(format) {
-      const value=clean(line);
-      line="";
+      const value=clean(line), parts=runs;
+      line="";runs=null;
       if(!value) return;
       if(/^(?:\*\s*){3,}$/.test(value)) blocks.push({type:"rule"});
+      else if(parts) blocks.push({...format,text:value,runs:cleanRuns(parts)});
       else blocks.push({...format,text:value});
     }
     async function addImage(ref) {
@@ -292,7 +323,7 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
     }
     async function html(node,format,depth=0) {
       guard(depth);
-      if(node.nodeType===3) {line+=node.nodeValue;return;}
+      if(node.nodeType===3) {append(node.nodeValue,format.bold,format.italic);return;}
       const tag=node.localName;
       if(/^(style|link|script|template|noscript|iframe|object|audio|video|form|head|svg|math)$/.test(tag)) return;
       if(tag==="img") {
@@ -304,6 +335,8 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       const boundary=/^(p|br|div|blockquote|center|h[1-6]|li|tr|td|figure|figcaption|pre|section|article)$/.test(tag);
       if(boundary) emit(format);
       const next={...format};
+      if(tag==="strong"||tag==="b") next.bold=true;
+      if(tag==="em"||tag==="i") next.italic=true;
       if(tag==="blockquote") next.type="quote";
       if(/^h[1-6]$/.test(tag)) next.type="heading";
       if(tag==="center" || node.getAttribute?.("align")==="center" ||
@@ -315,7 +348,16 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       guard(depth);
       if(!node || typeof node!=="object") return;
       const {type,attrs,content}=node;
-      if(type==="text") {if(typeof node.text==="string") line+=node.text;return;}
+      if(type==="text") {
+        if(typeof node.text!=="string")return;
+        let bold=false,italic=false;
+        if(Array.isArray(node.marks))for(const mark of node.marks){
+          if(mark?.type==="strong"||mark?.type==="bold")bold=true;
+          if(mark?.type==="em"||mark?.type==="italic")italic=true;
+        }
+        append(node.text,bold,italic);
+        return;
+      }
       if(type==="hardBreak") {emit(format);return;}
       if(type==="horizontalRule"){emit(format);blocks.push({type:"rule"});return;}
       if(type==="image"){
@@ -333,7 +375,13 @@ async function openLibrary(input, signal, {shelf=false,progress}={}) {
       if(Array.isArray(content)) for(const child of content) await nodeJson(child,next,depth+1);
       if(boundary) emit(next);
     }
-    const doc=/^[{"\[]/.test(source) ? parse(source,"data.txt") : source;
+    // A system message such as [Система] or a line of dialogue can start plain text.
+    // Still report damaged structured documents instead of printing their JSON as prose.
+    let doc=source;
+    if(/^(?:\{|\[\s*(?:\{|\]$))/.test(source))doc=parse(source,"data.txt");
+    else if(source.startsWith('"')){
+      try{doc=JSON.parse(source);}catch{/* Plain quoted dialogue. */}
+    }
     const body=typeof doc?.content==="string"?doc.content:doc;
     const base={type:"paragraph"};
     if(typeof body==="string") {
