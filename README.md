@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="https://aleksandreev2.github.io/readerlb-web/"><img src="docs/images/web-button.png" width="215" alt="Открыть в браузере"></a>
-  <a href="https://aleksandreev2.github.io/readerlb-web/downloads/Pereplet-1.0.0-beta.14.apk"><img src="docs/images/apk-button.png" width="215" alt="Скачать Переплёт для Android 10 и новее"></a>
+  <a href="https://aleksandreev2.github.io/readerlb-web/downloads/Pereplet-1.0.0-beta.15.apk"><img src="docs/images/apk-button.png" width="215" alt="Скачать Переплёт для Android 10 и новее"></a>
 </p>
 
 <p align="center">
   <a href="docs/guide.md"><strong>Инструкция</strong></a> ·
   <a href="docs/guide.md#обновления">Обновления</a> ·
   <a href="docs/guide.md#подключить-shizuku">Настройка Shizuku</a> ·
-  <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.14">beta.14 · Android 10+</a> ·
+  <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.15">beta.15 · Android 10+</a> ·
   <a href="LICENSE">Лицензия</a>
 </p>
 
@@ -30,7 +30,13 @@
 
 В приложении можно искать книги по названию и автору, сортировать их в обоих направлениях и добавлять в избранное. На стартовом экране можно оставить библиотеку, конвертер или оба раздела вместе.
 
-## Обложки в beta.14
+## Что нового в beta.15
+
+На Android переход между **«Новеллами»** и **«Мангой»** стал плавнее. Поиск и нижнее меню остаются на месте. Если вы отвлеклись на мангу, вернитесь в «Новеллы» — увидите прежний запрос и те же книги с обложками на том месте, где остановились.
+
+Переплёт [запоминает открытые списки](docs/guide.md#переключение-между-новеллами-и-мангой) до закрытия приложения. Чтобы сразу увидеть свежие загрузки, нажмите **шестерёнку → «Обновить библиотеку»**.
+
+## Обложки
 
 Если в папке книги нет картинки, приложение загрузит [оригинальную обложку](docs/guide.md#обложки-в-приложении) по ссылке из описания книги. Она появится в библиотеке и в карточке произведения. При экспорте манги по главам обложка серии попадёт только в первый файл, а при разбивке по томам — в каждый том.
 
