@@ -1,0 +1,73 @@
+name: Pereplet release notification
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Проверить опубликованный тег без отправки, например v1.0.0-beta.12'
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  check:
+    if: >-
+      github.repository == 'aleksandreev2/readerlb-web' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && github.event.action == 'published' &&
+        startsWith(github.ref, 'refs/tags/v') && !github.event.release.draft))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify the release and wait for Pages
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/release_fcm.py check
+
+  send:
+    needs: check
+    if: >-
+      github.event_name == 'release' && github.event.action == 'published' &&
+      github.run_attempt == 1 && vars.FCM_ENABLED == 'true'
+    concurrency:
+      group: pereplet-release-fcm
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Obtain a short-lived token scoped to FCM
+        id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.FCM_WIF_PROVIDER }}
+          service_account: ${{ vars.FCM_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.FCM_PROJECT_ID }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/firebase.messaging
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Recheck Pages and send one release hint
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+          FCM_ENABLED: ${{ vars.FCM_ENABLED }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: python3 -I .github/scripts/release_fcm.py send
