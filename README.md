@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="https://aleksandreev2.github.io/readerlb-web/"><img src="docs/images/web-button.png" width="215" alt="Открыть в браузере"></a>
-  <a href="https://aleksandreev2.github.io/readerlb-web/downloads/Pereplet-1.0.0-beta.10.apk"><img src="docs/images/apk-button.png" width="215" alt="Скачать Переплёт для Android 10 и новее"></a>
+  <a href="https://aleksandreev2.github.io/readerlb-web/downloads/Pereplet-1.0.0-beta.12.apk"><img src="docs/images/apk-button.png" width="215" alt="Скачать Переплёт для Android 10 и новее"></a>
 </p>
 
 <p align="center">
   <a href="docs/guide.md"><strong>Инструкция</strong></a> ·
   <a href="docs/guide.md#обновления">Обновления</a> ·
   <a href="docs/guide.md#подключить-shizuku">Настройка Shizuku</a> ·
-  <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.10">beta.10 · Android 10+</a> ·
+  <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.12">beta.12 · Android 10+</a> ·
   <a href="LICENSE">Лицензия</a>
 </p>
 

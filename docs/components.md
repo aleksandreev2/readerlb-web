@@ -12,6 +12,7 @@
 | Manrope | Шрифт интерфейса и README | [SIL OFL 1.1](https://github.com/aleksandreev2/readerlb-web/blob/main/vendor/manrope.LICENSE.txt) |
 | PT Serif | Шрифт для PDF | [SIL OFL 1.1](https://github.com/aleksandreev2/readerlb-web/blob/main/vendor/pt-serif.LICENSE.txt) |
 | Shizuku API | Подключение Android-приложения к службе Shizuku | [MIT](licenses/Shizuku-API.LICENSE.txt) |
-| AndroidX Annotation | Аннотации для Android | [Apache 2.0](licenses/AndroidX-annotation.LICENSE.txt) |
+| AndroidX | Аннотации и библиотеки поддержки Android | [Apache 2.0](licenses/AndroidX-annotation.LICENSE.txt) |
+| Firebase Messaging 26.0.3 | Сигнал о выходе версии после подписки в приложении | [Лицензия Firebase Android SDK](https://github.com/firebase/firebase-android-sdk/blob/main/LICENSE) |
 
-Две последние библиотеки используются только в APK. Само приложение [Shizuku](https://shizuku.rikka.app/download/) устанавливается отдельно.
+Shizuku API, AndroidX и Firebase используются только в APK. Для доставки уведомлений через Firebase нужны [сервисы Google Play](https://developers.google.com/android/guides/overview). Само приложение [Shizuku](https://shizuku.rikka.app/download/) устанавливается отдельно.
