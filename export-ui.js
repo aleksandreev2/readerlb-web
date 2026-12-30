@@ -20,6 +20,10 @@
   const begin=$("startChapter"), end=$("endChapter"), choices=$("sourceBook");
   const link=$("exportFile"), bar=$("exportProgress"), submit=$("saveExport");
   const hints={
+    cbz:"Для Mihon и других читалок комиксов. Страницы в исходном качестве.",
+    cbr:"Комикс в контейнере RAR. Изображения сохраняются без перекодирования.",
+    zip:"Архив с пронумерованными страницами и описанием ComicInfo.xml.",
+    rar:"RAR с пронумерованными страницами и описанием ComicInfo.xml.",
     pdf:"Страницы с закладками и иллюстрациями.",
     epub:"Подстраивается под экран электронной книги.",
     fb2:"Книга с оглавлением для совместимых читалок.",
@@ -74,7 +78,7 @@
     $("fromLib").setAttribute("aria-pressed",String(reverse));
     $("toLib").setAttribute("aria-pressed",String(!reverse));
     $("heroTitle").firstChild.nodeValue=reverse?"Главы из":"Книги для";
-    $("heroHint").textContent=reverse?"Сохраните главы в PDF, EPUB, FB2 или TXT.":"Добавьте книгу в «Загрузки» на Android прямо из браузера.";
+    $("heroHint").textContent=reverse?"Сохраните скачанные новеллы или мангу из MangaLib.":"Добавьте книгу в «Загрузки» на Android прямо из браузера.";
     window.scrollTo(0,0);
   }
   $("toLib").onclick=()=>mode(false);
@@ -114,10 +118,12 @@
   function setFormat(value){
     forgetDownload();
     format=value;
-    for(const item of document.querySelectorAll("[data-format]"))
+    for(const item of document.querySelectorAll("[data-format]")){
+      item.hidden=current.manga?item.dataset.format==="txt":!["epub","pdf","fb2","txt"].includes(item.dataset.format);
       item.setAttribute("aria-pressed",String(item.dataset.format===value));
+    }
     submit.textContent="Скачать "+value.toUpperCase();
-    $("formatHint").textContent=hints[value];
+    $("formatHint").textContent=current.manga&&value==="epub"?"По одной странице на экран, с оглавлением по томам и главам.":hints[value];
   }
   if(!host){
     for(const item of document.querySelectorAll("[data-format]"))
@@ -170,7 +176,7 @@
       begin.replaceChildren(options.cloneNode(true));
       end.replaceChildren(options);
       all();
-      setFormat(format);
+      setFormat(book.manga?"cbz":(["pdf","epub","fb2","txt"].includes(format)?format:"pdf"));
     }
     warn();
     try {
@@ -193,7 +199,7 @@
     try {
       const source=await get();
       if(control.signal.aborted) return;
-      const found=await openLibrary(source,control.signal,{shelf:true,progress(n,total) {
+      const found=await openLibrary(source,control.signal,{shelf:true,fetchCover:host?.fetchCover,manga:host&&window.indexSlug&&window.indexManga,progress(n,total) {
         if(control.signal.aborted) return;
         bar.max=total;
         bar.value=n;

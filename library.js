@@ -1,8 +1,8 @@
 "use strict";
 
-// The central directories and book metadata are indexed once. No chapter or
-// cover is read until requested, including when the source is a folder handle.
-async function openLibrary(input, signal, {shelf=false,progress,singleBook=false}={}) {
+// Index ordinary downloads by metadata alone. Only an ambiguous media source
+// needs one chapter's directory to tell a comic from an illustrated novel.
+async function openLibrary(input, signal, {shelf=false,progress,singleBook=false,manga:hint=false,fetchCover}={}) {
   const check = () => { if (signal?.aborted) throw new DOMException("Чтение отменено", "AbortError"); };
   const fail = text => { throw new Error(text); };
   const str = value => typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
@@ -17,24 +17,26 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
   };
   const limits = {metadata: 16*MB, chapter: 192*MB, image: 48*MB, text: 12*MB, files: 40000};
   const archiveName = /^v(\d+)-n(\d+(?:[.,]\d+)?)-(\d+)(?:-b(-?\d+))?\.zip$/i;
+  const pageName = /^p(\d{1,9})-\d+(?:\.(?:png|jpe?g|webp|gif|avif))?$/i;
   function safePath(path) {
     const parts=path.split("/");
     if(path.length>1024 || parts.length>20 || /[\\:\x00-\x1f]/.test(path) ||
        parts.some(s=>!s || s===".." || s===".")) fail("Недопустимый путь внутри библиотеки.");
     return path;
   }
-  async function bounded(getFile,limit) {
+  async function bounded(getFile,limit,asBlob=false) {
     check();
     const file=await getFile();
     if(file.size>limit) fail("Файл книги превышает допустимый размер.");
+    if(asBlob) return file;
     const data=await sliceBytes(file,0,file.size);
     check();
     if(data.length!==file.size) fail("Не удалось прочитать файл книги целиком.");
     return data;
   }
 
-  // Supports stored and deflated ZIP32. For nested ZIPs use views into the
-  // selected chapter's bytes, never a full unzip of the library.
+  // Supports stored and deflated ZIP32. Larger MangaLib chapters are indexed
+  // as Blobs so page readers don't hold two chapter-sized buffers on the JS heap.
   async function indexZip(source, chapter=false) {
     const bad=()=>fail(chapter ? "Повреждён ZIP главы." : "Повреждён ZIP. Выберите архив с папкой скачанной книги.");
     const length=source.size ?? source.byteLength;
@@ -47,6 +49,38 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
       check();
       return data;
     };
+    async function chapterBlob(start,packed,method,raw,crc) {
+      const blobs=[], parts=[];
+      let size=0, checksum=-1, buffered=0;
+      const accept=block=>{
+        size+=block.length;
+        if(size>raw) bad();
+        for(let i=0;i<block.length;i++) checksum=(checksum>>>8)^crcTable[(checksum^block[i])&255];
+        if(!method || !block.length) return;
+        parts.push(block);
+        buffered+=block.length;
+        if(buffered>=MB) {
+          blobs.push(new Blob(parts));
+          parts.length=buffered=0;
+        }
+      };
+      // Android's transfer ZIP uses Deflate level 0 for nested chapter ZIPs.
+      // Bound the compressed input to each inflate call even for malformed files.
+      const stream=method?new fflate.Inflate(accept):null;
+      for(let offset=0;offset<packed;offset+=MB) {
+        const block=await part(start+offset,Math.min(MB,packed-offset));
+        if(!stream) {accept(block);continue;}
+        try {
+          for(let i=0;i<block.length;i+=16384) {
+            const chunk=block.subarray(i,i+16384);
+            stream.push(chunk,offset+i+chunk.length===packed);
+          }
+        } catch {bad();}
+      }
+      if(size!==raw || ((checksum^-1)>>>0)!==crc) bad();
+      if(parts.length) blobs.push(new Blob(parts));
+      return method?new Blob(blobs):source.slice(start,start+packed);
+    }
     const view=data=>new DataView(data.buffer,data.byteOffset,data.length);
     const tailSize=Math.min(65557,length);
     const tail=view(await part(length-tailSize,tailSize));
@@ -78,7 +112,7 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
       total+=raw;
       if(total>(chapter?limits.chapter:2*1024*MB)) fail("Содержимое ZIP слишком велико. Выберите отдельную книгу.");
       if(path.endsWith("/")) continue;
-      entries.set(path,async limit=>{
+      entries.set(path,async (limit,asBlob=false)=>{
         if(raw>limit || packed>limit+MB) fail("Слишком большой файл внутри ZIP.");
         const head=view(await part(start,30));
         if(head.getUint32(0,true)!==0x04034b50 || head.getUint16(6,true)!==flags ||
@@ -87,6 +121,8 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
             head.getUint32(22,true)!==raw)) bad();
         const dataStart=start+30+len+head.getUint16(28,true);
         if(dataStart+packed>offset || text(await part(start+30,len))!==path) bad();
+        if(asBlob && raw>8*MB && source instanceof Blob)
+          return chapterBlob(dataStart,packed,method,raw,crc);
         const data=await part(dataStart,packed);
         let result;
         try { result=method===0 ? data : fflate.inflateSync(data,{out:new Uint8Array(raw+1)}); }
@@ -120,7 +156,7 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
       next();
       if(name.startsWith(".")) continue;
       const path=safePath(prefix+name);
-      if(entry.kind==="file") add(path,n=>bounded(()=>entry.getFile(),n));
+      if(entry.kind==="file") add(path,(n,asBlob)=>bounded(()=>entry.getFile(),n,asBlob));
       // Keep legacy "id--" names and accept "id-title" in any alphabet.
       else if(!singleBook && !prefix && entry.kind==="directory" && /^\d+-[-\p{L}\p{N}]/u.test(name)) {
         children.push([entry,name+"/"]);
@@ -140,7 +176,7 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
             if(error.name==="AbortError") throw error;
             // Keep the entry selectable so the full reader can explain any error.
           }
-          previews.push({title,load:async signal=>(await openLibrary(child,signal,{singleBook:true}))[0]});
+          previews.push({title,load:async signal=>(await openLibrary(child,signal,{singleBook:true,manga:hint,fetchCover}))[0]});
           progress?.(previews.length,children.length);
         }
         return;
@@ -152,7 +188,7 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
   if(Array.isArray(input) || input instanceof FileList) {
     for(const file of input) {
       next();
-      add(safePath(file.webkitRelativePath||file.name),n=>bounded(()=>file,n));
+      add(safePath(file.webkitRelativePath||file.name),(n,asBlob)=>bounded(()=>file,n,asBlob));
     }
   } else if(input?.kind==="directory") {
     await scanFolder(input);
@@ -186,19 +222,45 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
           seenWarnings.add(message);
         }
       };
-      const imageName=str(media.imageUrl).split(/[?#]/)[0].split("/").pop().toLowerCase();
-      const coverKey=[imageName,"cover.jpg","cover.png","cover.jpeg","cover.webp","cover.gif"]
-        .find(name=>/\.(?:png|jpe?g|webp|gif)$/i.test(name) && files.has(name));
+      const imageUrl=typeof media.imageUrl==="string"?media.imageUrl.trim():"";
+      const imageName=imageUrl.split(/[?#]/)[0].split("/").pop().toLowerCase();
+      const coverKeys=new Set([imageName,"cover.jpg","cover.png","cover.jpeg","cover.webp","cover.gif"]
+        .filter(name=>/\.(?:png|jpe?g|webp|gif)$/i.test(name) && files.has(name)));
+      async function loadCover() {
+        for(const name of coverKeys) {
+          try {
+            const image=pageImage(await files.get(name).load(limits.image));
+            if(image) return image;
+          } catch {check();}
+        }
+        // Only the Android host may supply this fallback. The web reader
+        // never fetches URLs taken from imported metadata on its own.
+        if(imageUrl && typeof fetchCover==="function") {
+          try {
+            const image=await fetchCover(imageUrl);
+            if(image?.data instanceof Uint8Array && image.data.length<=limits.image &&
+               image.ext==="jpg" && pageImage(image.data)?.ext==="jpg") return image;
+          } catch {check();}
+        }
+        if(coverKeys.size) warn("Не удалось прочитать обложку книги.");
+        return null;
+      }
+      let coverTask;
       async function cover() {
         check();
-        if(!coverKey) return null;
-        const img=picture(await files.get(coverKey).load(limits.image));
-        if(!img) warn("Не удалось прочитать обложку книги.");
-        return img;
+        // The preview and export can request the same image concurrently.
+        if(!coverTask) coverTask=loadCover().then(image=>{
+          if(!image) coverTask=null;
+          return image;
+        });
+        const image=await coverTask;
+        check();
+        return image;
       }
-      const {chapters,archiveCount}=matchChapters(rows,files,warn);
+      const manga=await isManga(media,files);
+      const {chapters,archiveCount}=matchChapters(rows,files,warn,manga);
       if(!chapters.length) fail("В папке «"+title+"» нет скачанных глав из оглавления.");
-      books.push({title,author,slugUrl,chapters,cover,warnings,archiveCount});
+      books.push({title,author,slugUrl,chapters,cover,warnings,archiveCount,manga});
     } catch(error) {
       if(error.name==="AbortError") throw error;
       issues.push(error.message);
@@ -208,7 +270,23 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
   if(issues.length) for(const book of books) book.warnings.push("Пропущено папок с ошибками: "+issues.length+". "+issues[0]);
   return books;
 
-  function matchChapters(rows,files,warn) {
+  async function isManga(media,files) {
+    // RanobeLib novels share model="manga" with MangaLib. An explicit Android
+    // source is also needed for index-only ZIPs containing empty placeholders.
+    const source=str(media.sourceId);
+    if(hint || source==="1") return true;
+    if(source==="3" || (media.model!=="manga" && source!=="4")) return false;
+    for(const {filename,load} of files.values()) {
+      if(!archiveName.test(filename)) continue;
+      const data=await load(limits.chapter,true);
+      if(!(data.size??data.length)) break;
+      const entries=await indexZip(data,true);
+      return !entries.has("data.txt") && Array.from(entries.keys()).some(name=>pageName.test(name));
+    }
+    return false;
+  }
+
+  function matchChapters(rows,files,warn,manga) {
     if(rows.length>limits.files) fail("Слишком много записей в оглавлении.");
     const index=new Map(), used=new Set(), chapters=[];
     const key=(volume,number)=>volume+":"+number.replace(",",".");
@@ -233,7 +311,8 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
       const restarts=rows.some((row,i)=>i && +row.itemNumber===+rows[i-1].itemNumber &&
         volumeOf(row)!==volumeOf(rows[i-1]));
       if(restarts) rows.sort((a,b)=>(+volumeOf(a)||0)-(+volumeOf(b)||0));
-    }
+    } else if(manga) rows.sort((a,b)=>+volumeOf(a)-+volumeOf(b) ||
+      parseFloat(str(a?.number).replace(",","."))-parseFloat(str(b?.number).replace(",",".")));
     let missing=0, duplicates=0, alternatives=0;
     for(const row of rows) {
       const volume=volumeOf(row), number=str(row?.number);
@@ -248,22 +327,100 @@ async function openLibrary(input, signal, {shelf=false,progress,singleBook=false
       const best=choices.reduce((a,b)=>score(a)>=score(b)?a:b);
       if(choices.length>1) alternatives++;
       used.add(k);
-      chapters.push({volume,number,name:str(row.name),id:best.id,branch:best.branch||"",
-        archiveName:best.name,archiveIndex:positions.get(best.name),async read(){
+      const chapter={volume,number,name:str(row.name),id:best.id,branch:best.branch||"",
+        archiveName:best.name,archiveIndex:positions.get(best.name)};
+      const label="Том "+volume+", глава "+number+". ";
+      if(manga) {
+        chapter.pages=async function*(){
+          check();
+          try {
+            const zip=await indexZip(await best.read(limits.chapter,true),true);
+            yield* readPages(zip,message=>warn(label+message));
+          } catch(error) {
+            if(error.name==="AbortError") throw error;
+            fail(label+error.message);
+          }
+        };
+        chapter.read=async()=>{
+          const blocks=[];
+          for await(const image of chapter.pages()) blocks.push({type:"image",image});
+          return blocks;
+        };
+      } else chapter.read=async()=>{
         check();
         try {
           const zip=await indexZip(await best.read(limits.chapter),true);
           return await readDocument(zip,warn);
         } catch(error) {
           if(error.name==="AbortError") throw error;
-          fail("Том "+volume+", глава "+number+". "+error.message);
+          fail(label+error.message);
         }
-      }});
+      };
+      chapters.push(chapter);
     }
     if(missing) warn("В оглавлении есть главы без файлов ("+missing+"). В книгу войдут только скачанные.");
     if(duplicates) warn("Повторные записи оглавления пропущены ("+duplicates+").");
     if(alternatives) warn("Для глав с несколькими переводами выбран один архив по данным оглавления ("+alternatives+").");
     return {chapters,archiveCount:names.length};
+  }
+
+  function pageImage(data) {
+    // AVIF starts with a box length, often including leading zero bytes.
+    if(data.length>=16 && String.fromCharCode(...data.subarray(4,8))==="ftyp") {
+      const end=new DataView(data.buffer,data.byteOffset,4).getUint32(0);
+      if(end<16 || end>data.length) return null;
+      for(let i=8;i<=Math.min(end,256)-4;i+=4) {
+        if(i!==12 && /^avi[fs]$/.test(String.fromCharCode(...data.subarray(i,i+4))))
+          return {data,ext:"avif"};
+      }
+    }
+    const image=picture(data);
+    if(!image) return null;
+    if(image.ext==="jpg" && (data.length<16 || data[data.length-2]!==255 || data[data.length-1]!==217)) return null;
+    if(image.ext==="png" && (data.length<45 || String.fromCharCode(...data.subarray(-8,-4))!=="IEND")) return null;
+    if(image.ext==="webp" && (data.length<20 ||
+        new DataView(data.buffer,data.byteOffset+4,4).getUint32(0,true)+8>data.length)) return null;
+    if(image.ext==="gif" && data.length<14) return null;
+    return image;
+  }
+
+  async function* readPages(zip,warn) {
+    const pages=[];
+    for(const [name,load] of zip) {
+      const match=pageName.exec(name);
+      if(match) pages.push({number:+match[1],load});
+    }
+    pages.sort((a,b)=>a.number-b.number);
+    if(!pages.length) fail("В ZIP главы нет страниц манги.");
+    let next=pages[0].number===0?0:1;
+    const gaps=[];
+    for(const {number} of pages) {
+      if(number<next) fail("Несколько файлов страницы "+number+". Проверьте архив главы.");
+      if(number>next) gaps.push(next===number-1?String(next):next+"–"+(number-1));
+      next=number+1;
+    }
+    if(gaps.length) warn("В архиве нет страниц "+gaps.slice(0,8).join(", ")+(gaps.length>8?" и других.":"."));
+    let count=0;
+    for(const {number,load} of pages) {
+      check();
+      const data=await load(limits.image);
+      let image=pageImage(data);
+      if(!image && data[0]===0) {
+        // Some downloads prepend zero padding to an otherwise intact JPEG.
+        // Never cut past arbitrary bytes or look for embedded thumbnails.
+        let start=1;
+        while(start<data.length && data[start]===0) start++;
+        image=pageImage(data.subarray(start));
+        if(image) warn("Страница "+number+" восстановлена после пропуска нулевых байтов.");
+      }
+      if(!image) {
+        warn("Страница "+number+" повреждена или имеет неизвестный формат и пропущена.");
+        continue;
+      }
+      count++;
+      yield {...image,number};
+    }
+    if(!count) fail("Нет доступных изображений. Скачайте главу ещё раз.");
   }
 
   async function readDocument(zip,warn) {

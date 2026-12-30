@@ -3,6 +3,7 @@
 // All book strings are hex-encoded. PDF dictionaries contain only literals,
 // our own numeric object references and measured geometry.
 async function exportPDF(book, progress=()=>{}, signal) {
+  const manga=book.manga===true;
   const WIDTH=360, HEIGHT=576, LEFT=26, BODY=WIDTH-2*LEFT, BOTTOM=HEIGHT-36;
   const ink="0.08 0.11 0.18", blue="0.12 0.26 0.48", muted="0.32 0.37 0.45";
   const check=()=>{if(signal?.aborted) throw new DOMException("Отменено","AbortError");};
@@ -25,7 +26,9 @@ async function exportPDF(book, progress=()=>{}, signal) {
     const data=typeof value==="string"?bytes(value):value;
     length+=data.length;
     if(length>512*MB) problem("PDF больше 512 МБ. Выберите меньше глав.");
-    parts.push(data);
+    // A single scan can be a view into a whole chapter's buffer. Detach it
+    // before moving on, otherwise the next 128 writes retain earlier ZIPs.
+    parts.push(manga && typeof value!=="string"?new Blob([data]):data);
     if(parts.length>=128){chunks.push(new Blob(parts));parts=[];}
   }
   append("%PDF-1.7\n%éééé\n");
@@ -41,12 +44,12 @@ async function exportPDF(book, progress=()=>{}, signal) {
   function compressed(data,dict=""){
     return object(reserve(),dict+" /Filter /FlateDecode",fflate.zlibSync(data,{level:4}));
   }
-  const catalog=reserve(), pageTree=reserve(), outlines=reserve(), font=reserve();
+  const catalog=reserve(), pageTree=reserve(), outlines=reserve(), font=manga?null:reserve();
   const pages=[], marks=[];
 
   // Identity-H character codes map to a glyph for display and the original
   // UTF-16 sequence for copying. Keep code points distinct even for ligatures.
-  const chars=new Map(), serif=pdfSerif;
+  const chars=new Map(), serif=manga?null:pdfSerif;
   const system=document.createElement("canvas");
   const sys=system.getContext("2d",{willReadFrequently:true});
   function glyph(ch){
@@ -204,22 +207,39 @@ async function exportPDF(book, progress=()=>{}, signal) {
   }
 
   const title=clean(book.title)||"Книга", author=clean(book.author), chapters=book.chapters;
-  const cover=await book.cover?.();
-  check();
-  beginPage();
-  y=36;
-  if(cover && await art(cover,302)) y+=7;
-  else y=HEIGHT*0.31;
-  paragraphText(title,{size:23,lead:30,gap:15,color:blue,center:true});
-  paragraphText(author,{size:14,center:true,color:muted});
-  endPage();
   const volumes=chapters.some(c=>c.volume && c.volume!=="1");
+  const chapterName=c=>(volumes && c.volume?"Том "+c.volume+". ":"")+"Глава "+c.number+(c.name?". "+clean(c.name):"");
+  if(manga){
+    await eachMangaPage(book,"pdf",progress,signal,(image,c,i,chapterPage)=>{
+      const {data,width,height,channels}=image;
+      const scan=object(reserve(),"/Type /XObject /Subtype /Image /Width "+width+
+        " /Height "+height+" /ColorSpace /"+(channels===1?"DeviceGray":"DeviceRGB")+
+        " /BitsPerComponent 8 /Filter /DCTDecode",data);
+      const scale=Math.min(1,14400/Math.max(width,height));
+      const w=rounded(width*scale),h=rounded(height*scale);
+      const content=object(reserve(),"",bytes("q "+w+" 0 0 "+h+" 0 0 cm /Scan Do Q"));
+      const page=object(reserve(),"/Type /Page /Parent "+ref(pageTree)+" /MediaBox [0 0 "+w+" "+h+
+        "] /Contents "+ref(content)+" /Resources << /XObject << /Scan "+ref(scan)+" >> >>");
+      pages.push(page);
+      // A separate cover is chapterPage 0. Bookmarks target the scans.
+      if(chapterPage===1)marks.push({id:reserve(),page,name:chapterName(c)});
+    });
+  }else{
+    const cover=await book.cover?.();
+    check();
+    beginPage();
+    y=36;
+    if(cover && await art(cover,302)) y+=7;
+    else y=HEIGHT*0.31;
+    paragraphText(title,{size:23,lead:30,gap:15,color:blue,center:true});
+    paragraphText(author,{size:14,center:true,color:muted});
+    endPage();
+  }
   let lastYield=performance.now();
-  for(let i=0;i<chapters.length;i++){
+  for(let i=0;!manga && i<chapters.length;i++){
     check();
     const c=chapters[i];
-    const prefix=volumes && c.volume?"Том "+c.volume+". ":"";
-    const name=prefix+"Глава "+c.number+(c.name?". "+clean(c.name):"");
+    const name=chapterName(c);
     beginPage();
     marks.push({id:reserve(),page:pages[pages.length-1],name});
     paragraphText(name,{size:20,lead:26,gap:19,color:blue});
@@ -243,7 +263,7 @@ async function exportPDF(book, progress=()=>{}, signal) {
     await progress(i+1,chapters.length);
   }
   check();
-  finishFont();
+  if(!manga)finishFont();
   for(let i=0;i<marks.length;i++){
     const mark=marks[i];
     object(mark.id,"/Title "+label(mark.name)+" /Parent "+ref(outlines)+

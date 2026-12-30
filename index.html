@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#eff3fb">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Переплёт · Конвертер книг для RanobeLib</title>
+<title>Переплёт · Книги и манга для RanobeLib и MangaLib</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <div class="brand"><svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#3455d8"/><path fill="#fff" d="M7 12q8 0 14 4v19q-6-5-14-5Zm30 0q-8 0-14 4v19q6-5 14-5Z"/><path fill="#ffc05f" d="M29 8h5v13l-2.5-2-2.5 2Z"/></svg>Переплёт</div>
   <div class="tools">
-    <a id="getApp" href="downloads/Pereplet-1.0.0-beta.12.apk" download rel="noreferrer" title="Переплёт для Android 10 и новее · 2,3 МБ">
+    <a id="getApp" href="downloads/Pereplet-1.0.0-beta.14.apk" download rel="noreferrer" title="Переплёт для Android 10 и новее · 2,3 МБ">
       <svg aria-hidden="true" class="lucide lucide-download icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-      <span>Скачать APK<small>1.0.0-beta.12</small></span>
+      <span>Скачать APK<small>1.0.0-beta.14</small></span>
     </a>
     <button class="help" id="help"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01"/></svg>Помощь</button>
     <button id="theme" aria-label="Переключить тему">
@@ -117,8 +117,8 @@
         <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
         <input type="file" id="directoryInput" webkitdirectory multiple hidden>
         <h2>Где лежат главы?</h2>
-        <p class="hint">Откройте папку <b>book</b> или папку одной книги внутри неё. Нужны главы, уже скачанные в приложении.</p>
-        <code class="path">Android/data/ru.libappc/files/book</code>
+        <p class="hint">Выберите <b>book</b> для новелл или <b>manga</b> для манги. Можно также открыть ZIP с папкой одного тайтла.</p>
+        <code class="path">Android/data/ru.libappc/files/book<br>Android/data/ru.libappc/files/manga</code>
         <button id="readSaved" class="primary" hidden>Открыть мои загрузки</button>
         <div class="sources">
           <button id="pickLibrary" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V5q0-2 2-2h5l3 3h8q2 0 2 2v11q0 2-2 2H4q-2 0-2-2ZM2 10h20"/></svg><span id="pickFolderLabel">Выбрать папку</span></button>
@@ -145,10 +145,14 @@
         <p class="safety" id="selection" role="status"></p>
         <h3>Формат книги</h3>
         <div class="formats" role="group" aria-label="Формат книги">
+            <button data-format="cbz" aria-pressed="false" hidden>CBZ</button>
+            <button data-format="cbr" aria-pressed="false" hidden>CBR</button>
           <button data-format="pdf" aria-pressed="true">PDF</button>
           <button data-format="epub" aria-pressed="false">EPUB</button>
           <button data-format="fb2" aria-pressed="false">FB2</button>
           <button data-format="txt" aria-pressed="false">TXT</button>
+            <button data-format="zip" aria-pressed="false" hidden>ZIP</button>
+            <button data-format="rar" aria-pressed="false" hidden>RAR</button>
         </div>
         <p class="safety" id="formatHint"></p>
         <button id="saveExport" class="primary">Скачать PDF</button>
@@ -179,16 +183,16 @@
     <h3>На телефоне без компьютера</h3>
     <p>В «Переплёте» нажмите «Подключить библиотеку». Если Android скрывает папку, мастер поможет запустить Shizuku. После перезагрузки выберите «Восстановить доступ».</p>
     <p>Нажмите «+», чтобы установить книгу из файла или ZIP. Для экспорта откройте книгу в библиотеке, выберите главы и нажмите «Предпросмотр».</p>
-    <a class="secondary" href="downloads/Pereplet-1.0.0-beta.12.apk" download rel="noreferrer">Скачать APK для Android 10+</a>
+    <a class="secondary" href="downloads/Pereplet-1.0.0-beta.14.apk" download rel="noreferrer">Скачать APK для Android 10+</a>
   </div>
   <h3>Попробуйте через компьютер</h3>
   <ol>
-    <li>Скачайте хотя бы одну главу в RanobeLib, чтобы приложение создало папку.</li>
+    <li>Скачайте хотя бы одну главу в RanobeLib или MangaLib, чтобы приложение создало папку.</li>
     <li>Подключите разблокированный телефон к компьютеру по USB. В уведомлении на телефоне выберите <b>«Передача файлов»</b>.</li>
-    <li>В проводнике компьютера откройте внутреннюю память телефона и проверьте путь <code>Android/data/ru.libappc/files/book</code>.</li>
+    <li>В проводнике компьютера откройте во внутренней памяти телефона <code>Android/data/ru.libappc/files</code>. Внутри найдите папку <b>book</b> для новелл или <b>manga</b> для манги.</li>
   </ol>
   <p><b>Чтобы установить книгу,</b> распакуйте ZIP на компьютере в папку с именем архива без .zip. Скопируйте эту папку с номером в <b>book</b>, не заменяя существующие книги. В RanobeLib заново откройте «Загрузки».</p>
-  <p><b>Чтобы сохранить главы,</b> скопируйте из <b>book</b> папку нужной книги на компьютер. Откройте этот сайт на компьютере и выберите копию через «Из RanobeLib» → «Выбрать папку». Архивы глав распаковывать не нужно.</p>
+  <p><b>Чтобы сохранить главы,</b> скопируйте из <b>book</b> или <b>manga</b> папку нужного тайтла на компьютер. Откройте этот сайт на компьютере и выберите копию через «Из RanobeLib» → «Выбрать папку». Архивы глав распаковывать не нужно.</p>
   <p>Доступ по USB зависит от прошивки. Если она тоже скрывает папку, сайт не сможет её открыть. Для экспорта подойдёт уже имеющийся ZIP с файлами книги.</p>
   <p><a href="https://www.mi.com/ru/support/faq/details/KA-09956/" rel="noreferrer" target="_blank">Справка Xiaomi о доступе к data</a></p>
 </dialog>
@@ -198,11 +202,13 @@
   <p><a href="https://github.com/aleksandreev2/readerlb-web/blob/main/docs/guide.md" target="_blank" rel="noreferrer">Пошаговая инструкция со скриншотами</a> · <a href="https://github.com/aleksandreev2/readerlb-web/blob/main/LICENSE" target="_blank" rel="noreferrer">Лицензия</a></p>
   <div class="appGuide">
     <h3>Приложение для Android 10+</h3>
-    <p><a href="downloads/Pereplet-1.0.0-beta.12.apk" download rel="noreferrer">Скачать «Переплёт» (APK, 2,3 МБ)</a>. Откройте файл в загрузках и нажмите «Установить» или «Обновить». Если у вас уже есть «Переплёт», удалять его не нужно.</p>
-    <p>Если файл не скачивается, откройте <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.12" target="_blank" rel="noreferrer">страницу версии на GitHub</a> и выберите файл с расширением .apk.</p>
+    <p><a href="downloads/Pereplet-1.0.0-beta.14.apk" download rel="noreferrer">Скачать «Переплёт» (APK, 2,3 МБ)</a>. Откройте файл в загрузках и нажмите «Установить» или «Обновить». Если у вас уже есть «Переплёт», удалять его не нужно.</p>
+    <p>Если файл не скачивается, откройте <a href="https://github.com/aleksandreev2/readerlb-web/releases/tag/v1.0.0-beta.14" target="_blank" rel="noreferrer">страницу версии на GitHub</a> и выберите файл с расширением .apk.</p>
+    <p>На сайте используются обложки из ваших файлов. В приложении недостающие обложки загружаются с серверов Либы. Это можно отключить в меню «Обложки из сети».</p>
   </div>
-  <h3>Из RanobeLib в файл</h3>
-  <p>Скачайте главы в приложении. На вкладке «Из RanobeLib» нажмите «Открыть мои загрузки», если папка уже сохранена. Или укажите папку <code>Android/data/ru.libappc/files/book</code> либо папку книги с номером. Для экспорта достаточно доступа на чтение.</p>
+  <h3>Новеллы и манга в файл</h3>
+  <p>Скачайте главы в приложении. На вкладке «Из RanobeLib» выберите папку <b>book</b> или <b>manga</b> внутри <code>Android/data/ru.libappc/files</code>. Подойдёт и папка одного тайтла. Если вы уже сохранили доступ к <b>book</b>, нажмите «Открыть мои загрузки». Для экспорта достаточно доступа на чтение.</p>
+  <p>На сайте выбранные главы сохраняются одним файлом. В приложении для Android мангу можно разделить по томам или главам. Для Mihon выберите CBZ и «По главам».</p>
   <p>Можно открыть ZIP с файлами <code>info.json</code>, <code>chapters.json</code> и архивами глав. Выберите книгу, первую и последнюю главы, формат и нажмите «Скачать». Для одной главы укажите её дважды. Если Android закрыл доступ, попробуйте скопировать папку книги на компьютер по USB и открыть её там.</p>
   <h3>Из файла в RanobeLib</h3>
   <p>Если папки <b>book</b> ещё нет, сначала скачайте любую главу в RanobeLib.</p>
@@ -228,6 +234,7 @@
 <script src="pdf.js"></script>
 <script src="install.js"></script>
 <script src="library.js"></script>
+<script src="rar.js"></script>
 <script src="formats.js"></script>
 <script src="vendor/pt-serif.js"></script>
 <script src="write-pdf.js"></script>
