@@ -26,8 +26,20 @@ class StoredZip {
   parts = [];
   directory = [];
   size = 0;
+  directorySize = 0;
+  flushed = 0;
+  constructor(sink) {
+    this.sink=sink;
+  }
   add(name, data, crc) {
     const path = bytes(name);
+    // Reserve both headers and the end record before writing any part of an
+    // entry. The all-ones values are reserved for ZIP64.
+    if(this.sink) {
+      const total=this.size+data.size+30+path.length+this.directorySize+46+path.length+22;
+      if(total>0xfffffffe || this.directory.length>=65534 || path.length>65535)
+        problem("Превышен предел ZIP32. Сохраните книгу по томам или главам.");
+    }
     const header = new Uint8Array(30 + path.length);
     const h = new DataView(header.buffer);
     h.setUint32(0, 0x04034b50, true);
@@ -47,17 +59,32 @@ class StoredZip {
     c.setUint32(42, this.size, true);
     central.set(path, 46);
     this.directory.push(central);
+    this.directorySize+=central.length;
     this.parts.push(header,data);
     this.size += header.length + data.size;
-    if (this.size > 1500 * MB) problem("Пакет слишком большой. Разделите книгу на тома.");
+    if (!this.sink && this.size > 1500 * MB) problem("Пакет слишком большой. Разделите книгу на тома.");
+  }
+  // Streaming callers drain after each page. Only the small central records
+  // survive a drain. Never queue a second write until the sink accepts the first.
+  async flush(end) {
+    if(!this.sink || (!end && this.size-this.flushed<MB)) return;
+    const batch=new Blob(end?[...this.parts,...this.directory,end]:this.parts);
+    this.parts=[];
+    for(let i=0;i<batch.size;i+=MB) {
+      const chunk=batch.slice(i,i+MB);
+      await this.sink(chunk);
+      this.flushed+=chunk.size;
+    }
+    if(end) return {size:this.flushed,streamed:true};
   }
   finish() {
     const end = new Uint8Array(22);
     const view = new DataView(end.buffer);
     view.setUint32(0, 0x06054b50, true);
     for (const offset of [8,10]) view.setUint16(offset, this.directory.length, true);
-    view.setUint32(12, this.directory.reduce((n,row)=>n+row.length,0), true);
+    view.setUint32(12, this.directorySize, true);
     view.setUint32(16, this.size, true);
+    if(this.sink) return this.flush(end);
     return new Blob([...this.parts,...this.directory,end],{type:"application/zip"});
   }
 }

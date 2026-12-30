@@ -85,7 +85,7 @@ async function mangaFront(book,format,first) {
 
 // Shared by the comic, book and PDF writers. Never concatenate the decoded
 // images of a volume. The output owns only Blob parts and small index entries.
-async function eachMangaPage(book,format,progress,signal,write) {
+async function eachMangaPage(book,format,progress,signal,write,streaming=false) {
   const check=()=>{if(signal?.aborted) throw new DOMException("Отменено","AbortError");};
   let count=0, lastYield=performance.now();
   for(let i=0;i<book.chapters.length;i++){
@@ -95,7 +95,8 @@ async function eachMangaPage(book,format,progress,signal,write) {
     let n=0;
     for await(const img of pages){
       check();
-      if(++count>40000) problem("В файле больше 40 000 страниц. Сохраните мангу по томам или главам.");
+      count++;
+      if(!streaming && count>40000) problem("В файле больше 40 000 страниц. Сохраните мангу по томам или главам.");
       let image;
       try{image=await mangaImage(img,format);}
       catch(error){problem("Том "+chapter.volume+", глава "+chapter.number+", страница "+(img?.number||n+1)+". "+error.message);}
@@ -123,8 +124,9 @@ async function eachMangaPage(book,format,progress,signal,write) {
   check();
 }
 
-// Reads chapters one at a time. Only the finished pieces of the output remain in memory.
-async function exportBook(book,format,progress=()=>{},signal) {
+// With a sink, ZIP-based formats await each output chunk and return its total
+// size. The browser download path still returns a complete Blob.
+async function exportBook(book,format,progress=()=>{},signal,sink) {
   const chapters=book.chapters;
   const plainText=value=>String(value??"").replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,"");
   const escape=value=>plainText(value).replace(/&/g,"&amp;").replace(/</g,"&lt;")
@@ -140,6 +142,8 @@ async function exportBook(book,format,progress=()=>{},signal) {
     }).join("");
   }
   const check=()=>{if(signal?.aborted) throw new DOMException("Отменено","AbortError");};
+  const stream=typeof sink==="function" && ["epub","cbz","zip"].includes(format)
+    ? async chunk=>{check();await sink(chunk);check();} : null;
   check();
   if(!chapters?.length) problem("Выберите хотя бы одну главу.");
   if(chapters.length>19996) problem("Слишком много глав. Сохраните книгу по частям.");
@@ -159,25 +163,26 @@ async function exportBook(book,format,progress=()=>{},signal) {
   check();
 
   function checkSize(size) {
-    if(size>512*MB) problem("Книга больше 512 МБ. Выберите меньше глав.");
+    if(!stream && size>512*MB) problem("Книга больше 512 МБ. Выберите меньше глав.");
   }
   const chapterLabel=c=>"Глава "+plainText(c.number)+(clean(plainText(c.name))?". "+clean(plainText(c.name)):"");
   if(archive){
     // Mihon treats one archive as one chapter, even when it contains folders.
     // Global numbers sort identically in numeric and lexicographic readers.
-    const container=format==="rar"||format==="cbr"?createRarArchive():new StoredZip();
+    const container=format==="rar"||format==="cbr"?createRarArchive():new StoredZip(stream);
     const pageInfo=[];
     let size=0;
     async function add(name,data){
       checkSize(size+=data.length);
       await container.add(name,new Blob([data]),crc32(data));
+      if(stream)await container.flush();
     }
     await eachMangaPage(book,format,progress,signal,async(img,c,i,n,count)=>{
       const mark=n===1?' Bookmark="'+escape("Том "+volumeOf(c)+". "+chapterLabel(c))+'"':"";
       const type=pageInfo.length?"":' Type="FrontCover"';
       pageInfo.push('<Page Image="'+pageInfo.length+'"'+type+mark+'/>');
       await add(String(count).padStart(6,"0")+"."+img.ext,img.data);
-    });
+    },!!stream);
     const c=chapters[0], volume=volumeOf(c), single=chapters.length===1;
     const series=clean(plainText(book.series))||title;
     const metadata=xmlStart+"<ComicInfo><Title>"+escape(single?chapterLabel(c):title)+"</Title>"+
@@ -189,6 +194,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
     await add("ComicInfo.xml",bytes(metadata));
     check();
     const result=await container.finish();
+    if(stream)return result;
     checkSize(result.size);
     return new Blob([result],{type:comics[format]});
   }
@@ -204,7 +210,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
 
   // EPUB keeps the mimetype first and uncompressed, with relative links in every document.
   function epub() {
-    const zip=new StoredZip(),items=[],spine=[],toc=[];
+    const zip=new StoredZip(stream),items=[],spine=[],toc=[];
     const firstVolume=volumeOf(chapters[0]);
     const multi=chapters.some(c=>volumeOf(c)!==firstVolume);
     let section=toc;
@@ -212,7 +218,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
     function add(path,contents) {
       const data=typeof contents==="string"?bytes(contents):contents;
       checkSize(zip.size+data.length);
-      if(zip.directory.length>=40000) problem("Слишком много файлов в EPUB. Сохраните книгу по частям.");
+      if(!stream && zip.directory.length>=40000) problem("Слишком много файлов в EPUB. Сохраните книгу по частям.");
       zip.add(path,new Blob([data]),crc32(data));
     }
     function item(key,path,type,contents,props="") {
@@ -301,8 +307,9 @@ async function exportBook(book,format,progress=()=>{},signal) {
         const body='<img class="scan"'+(n===0?' epub:type="cover"':"")+partId+' src="../'+src+'" alt="'+escape(desc)+'"/>';
         item(key,path,html,page(desc,body,"../",viewport));
         spine.push('<itemref idref="'+key+'"/>');
+        if(stream)return zip.flush();
       },
-      chapter(index,label,volume,startsVolume,blocks) {
+      async chapter(index,label,volume,startsVolume,blocks) {
         const key="chapter-"+index,path="Text/"+key+".xhtml";
         if(multi && startsVolume){
           const part="part"+(toc.length+1);
@@ -312,16 +319,23 @@ async function exportBook(book,format,progress=()=>{},signal) {
         }
         section.push({key,path,label});
         const kicker=!multi && startsVolume?'<p class="kicker">'+escape(volume)+"</p>":"";
+        const content=[];
+        for(const b of blocks){
+          content.push(block(b));
+          if(stream && b.type==="image")await zip.flush();
+        }
         const body='<section epub:type="chapter">'+kicker+"<h1>"+escape(label)+"</h1>"+
-          blocks.map(block).join("")+"</section>";
+          content.join("")+"</section>";
         item(key,path,html,page(group?volume+". "+label:label,body));
         spine.push('<itemref idref="'+key+'"/>');
+        if(stream)await zip.flush();
       },
-      finish() {
+      async finish() {
         if(multi && !manga) for(const part of toc) {
           const body='<section class="volume" epub:type="part"><h1>'+escape(part.label)+"</h1>"+
             links(part.children,"../../")+"</section>";
           item(part.key,part.path,html,page(part.label,body,"../../"));
+          if(stream)await zip.flush();
         }
         item("nav","nav.xhtml",html,page("Оглавление",'<nav epub:type="toc" id="toc"><h1>Оглавление</h1>'+
           links(toc)+"</nav>",""),"nav");
@@ -334,6 +348,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
           (manga?'<meta property="rendition:layout">pre-paginated</meta><meta property="rendition:spread">none</meta>':"")+
           '<meta property="dcterms:modified">'+now+"</meta></metadata><manifest>"+items.join("")+
           '</manifest><spine toc="ncx">'+spine.join("")+"</spine></package>");
+        if(stream)return zip.finish();
         return new Blob([zip.finish()],{type:"application/epub+zip"});
       }
     };
@@ -430,8 +445,8 @@ async function exportBook(book,format,progress=()=>{},signal) {
 
   const writer={epub,fb2,txt}[format]();
   if(manga){
-    await eachMangaPage(book,format,progress,signal,writer.scan);
-    const result=writer.finish();
+    await eachMangaPage(book,format,progress,signal,writer.scan,!!stream);
+    const result=await writer.finish();
     checkSize(result.size);
     return result;
   }
@@ -443,7 +458,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
     const blocks=await chapter.read();
     check();
     if(!blocks?.length) problem(label+" пуста. Выберите другой диапазон.");
-    writer.chapter(i+1,label,"Том "+volume,group && volume!==lastVolume,blocks);
+    await writer.chapter(i+1,label,"Том "+volume,group && volume!==lastVolume,blocks);
     lastVolume=volume;
     await progress(i+1,chapters.length);
     if(performance.now()-lastYield>80){
@@ -452,7 +467,7 @@ async function exportBook(book,format,progress=()=>{},signal) {
     }
   }
   check();
-  const result=writer.finish();
+  const result=await writer.finish();
   checkSize(result.size);
   return result;
 }
